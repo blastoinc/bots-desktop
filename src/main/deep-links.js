@@ -1,9 +1,12 @@
 const { parseAuthCallback } = require('./auth')
+const help = require('./help')
 const paths = { bot: 'bots', room: 'rooms', approval: 'approvals', remote: 'remote' }
 function parse(value) {
   if (typeof value !== 'string') return null
   const auth = parseAuthCallback(value)
   if (auth) return { kind: 'auth', data: auth }
+  const topic = /^blasto-bots:\/\/help\/(docs|assistant)\/?$/i.exec(value)
+  if (topic) return { kind: 'view', path: help[topic[1].toLowerCase()] }
   const view = /^blasto-bots:\/\/(home|bots|rooms|approvals|remote|connectors|workspace\/settings)\/?$/i.exec(value)
   if (view) return { kind: 'view', path: '/' + view[1].toLowerCase().replace(/^home$/, '').replace('workspace/', '') }
   if (/^blasto-bots:\/\/settings\/?$/i.test(value)) return { kind: 'settings' }

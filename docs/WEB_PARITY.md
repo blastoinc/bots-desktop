@@ -18,6 +18,17 @@ The View menu and tray share these destinations. Use Cmd on macOS and Ctrl elsew
 
 The app also accepts bot, room, approval and remote links with a single ID as described in the README.
 
+## Help
+
+The native Help menu, deep links and workspace bridge target the main window. The web app can detect `window.blastoDesktop.platform === 'desktop'` and call either method without arguments.
+
+| Shortcut | Deep link | Bridge method | Workspace hash |
+| --- | --- | --- | --- |
+| F1 | `blasto-bots://help/docs` | `openHelpDocs()` | `#help/docs` |
+| Cmd/Ctrl+Shift+H | `blasto-bots://help/assistant` | `openHelpAssistant()` | `#help/assistant` |
+
+Handle the hash on initial load and on `hashchange`. Desktop preserves the current workspace path and query when available and otherwise opens the configured origin at `/`. Blasto Bots supplies the frozen documentation and the Help Assistant powered by Blasto Core.
+
 ## Session and sign-in
 
 All workspace windows share `persist:blasto-bots`. Users upgrading from the previous partition may need to sign in again. Setup, login and logout use the workspace's `/api/setup`, `/api/login` and `/api/logout`. Email verification and password reset stay with the web service. WebAuthn depends on Chromium, the OS and the site's relying party configuration. Verify passkeys on each target OS.

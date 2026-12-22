@@ -18,6 +18,8 @@ Install a platform package from [GitHub Releases](https://github.com/blastoinc/b
 | Workspace home | Cmd/Ctrl + 7 |
 | Find in page | Cmd/Ctrl + F |
 | Back and forward | Cmd/Ctrl + [ and ] |
+| Documentation | F1 |
+| Help Assistant | Cmd/Ctrl + Shift + H |
 | Quit | Cmd/Ctrl + Q |
 
 Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. A dash means a count is unavailable. English and Spanish follow system preferences unless explicitly selected.
@@ -30,12 +32,16 @@ See the [web integration contract](docs/WEB_PARITY.md) for language, theme, sign
 - `popOut(sessionId)` opens or focuses a live browser or desktop session.
 - `focusRemote(sessionId)` focuses an existing session.
 
+The **Help** menu opens the documentation frozen with your version of Blasto Bots and the Help Assistant powered by Blasto Core. Both open inside the workspace.
+
 | Link | Destination |
 | --- | --- |
 | `blasto-bots://bot/123` | /bots/123 |
 | `blasto-bots://room/team` | /rooms/team |
 | `blasto-bots://approval/42` | /approvals/42 |
 | `blasto-bots://remote/abc` | /remote/abc in a separate window |
+| `blasto-bots://help/docs` | `#help/docs` |
+| `blasto-bots://help/assistant` | `#help/assistant` |
 | `blasto-bots://settings` | Local preferences |
 
 IDs accept up to 128 ASCII letters, digits, underscores and hyphens. Links use the selected origin. External HTTPS and mail links open in the system handler. Cross-origin redirects are blocked.

@@ -2,6 +2,7 @@ const electron = require('electron')
 const { app, BrowserWindow, Menu, nativeTheme, ipcMain, dialog, shell, Notification, session, screen } = electron
 const path = require('node:path')
 const { workspace, trusted, preferences, guard, shellURL } = require('./security')
+const help = require('./help')
 const links = require('./deep-links')
 const { createStore, startup } = require('./store')
 const { dictionaries, systemLanguage, translate, formatDateTime } = require('../shared/i18n')
@@ -66,7 +67,7 @@ function go(route = '/') {
   if (safe || !read().configured) return
   mode = null
   updateTitle(main)
-  main.loadURL(origin() + route).catch(() => {}) // did-fail-load handles recovery
+  main.loadURL(help.navigationURL(origin(), main.webContents.getURL(), route)).catch(() => {}) // did-fail-load handles recovery
 }
 function change(value) {
   store.save({ language: value })
@@ -220,6 +221,8 @@ function bindIPC() {
     menus()
     showShell('welcome')
   })
+  handle('helpDocs', false, () => go(help.docs))
+  handle('helpAssistant', false, () => go(help.assistant))
   handle('remote', false, id => remote.open(id))
   handle('focus', false, id => remote.open(id, true))
   handle('approval', false, id => {

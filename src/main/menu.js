@@ -1,3 +1,5 @@
+const help = require('./help')
+
 function languageMenu(t, preference, change) {
   return {
     label: t('language'),
@@ -29,7 +31,11 @@ function install(Menu, { t, go, settings, language, change, quit, navigate }) {
       })),
       ...['reload', 'forceReload', 'zoomIn', 'zoomOut', 'resetZoom', 'togglefullscreen'].map(role)
     ] },
-    group('window', ['minimize', 'close'])
+    group('window', ['minimize', 'close']),
+    { label: t('help'), role: 'help', submenu: [
+      { label: t('documentation'), accelerator: 'F1', click: () => go(help.docs) },
+      { label: t('helpAssistant'), accelerator: 'CmdOrCtrl+Shift+H', click: () => go(help.assistant) }
+    ] }
   ]))
 }
 module.exports = { install, jumps, languageMenu, contextMenu }

@@ -41,6 +41,11 @@ if (process.isMainFrame) {
   })
   subscribe('theme', detail => window.dispatchEvent(new CustomEvent('blasto:theme-change', { detail })))
   contextBridge.exposeInMainWorld('blastoDesktop', {
+    platform: 'desktop',
+    ...(location.protocol === 'https:' ? {
+      openHelpDocs: () => invoke('helpDocs'),
+      openHelpAssistant: () => invoke('helpAssistant')
+    } : {}),
     onLocaleChanged: callback => subscribe('locale', callback),
     onThemeChanged: callback => subscribe('theme', callback),
     startOAuthFlow: method => invoke('oauth', method),

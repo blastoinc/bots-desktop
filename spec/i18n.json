@@ -11,6 +11,7 @@
   "placeholder": "{{name}}",
   "parity": {"keys": true, "placeholders": true, "nonEmpty": true},
   "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"},
+  "helpMenuKeys": ["help", "documentation", "helpAssistant"],
   "surfaces": ["menu", "tray", "dialogs", "notifications", "settings", "shell", "window titles", "OAuth completion", "downloads", "context menu", "find", "microphone"],
   "workspaceSync": {
     "partition": "persist:blasto-bots",

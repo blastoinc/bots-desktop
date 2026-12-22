@@ -10,6 +10,7 @@
   "catalogs": {"en": "src/shared/locales/en.json", "es": "src/shared/locales/es.json"},
   "placeholder": "{{name}}",
   "parity": {"keys": true, "placeholders": true, "nonEmpty": true},
+  "spanishCopy": "Use plain, neutral Latin American Spanish with formal usted. Reserve em dashes for missing values.",
   "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"},
   "helpMenuKeys": ["help", "documentation", "helpAssistant"],
   "surfaces": ["menu", "tray", "dialogs", "notifications", "settings", "shell", "window titles", "OAuth completion", "downloads", "context menu", "find", "microphone"],

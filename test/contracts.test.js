@@ -28,6 +28,33 @@ test('nonempty translation and placeholder parity', () => {
   }
   assert.equal(translate('es', 'active', { count: 2 }), 'Bots activos · 2')
 })
+test('Spanish copy uses formal usted and reserves em dashes for missing values', () => {
+  const informal = [
+    'tú|tu|tus|ti|te|contigo|tuy[oa]s?',
+    'puedes|quieres|tienes|decides|necesitas|debes|sabes|haces|eliges|cambias|cambiáis|suscribes',
+    'digas|puedas|quieras|tengas|hagas|necesites|conéctate|inténtalo|pruébalo'
+  ].join('|')
+  const informalWord = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + informal + ')(?![\\p{L}\\p{N}_])', 'iu')
+  const commands = [
+    'introduce|restablece|comprueba|revisa|vuelve|empieza|crea|elige|configura|contacta|instala',
+    'abre|selecciona|escribe|haz|pon|guarda|pulsa|usa|lee|descubre|conoce|conecta|activa|cambia',
+    'añade|agrega|envía|ejecuta|conserva|toma|observa|espera|termina|ahorra|inicia'
+  ].join('|')
+  const command = new RegExp('^(?:' + commands + ')(?![\\p{L}\\p{N}_])', 'iu')
+  // Require command context for nouns such as "Descarga completada" and "Prueba gratuita".
+  const ambiguousCommand = /^(?:prueba|descarga|consulta)\s+(?:el|la|los|las|un|una|su|sus|este|esta|ahora|aquí|Blasto)(?![\p{L}\p{N}_])/iu
+
+  // All bundled Spanish UI, including the help menu and OAuth responses, uses this catalog.
+  for (const [key, value] of Object.entries(dictionaries.es)) {
+    const text = value.replace(/{{\w+}}/g, ' ')
+    assert.doesNotMatch(text, informalWord, key)
+    for (const clause of text.split(/[.,!?¡¿:·…]|\s+[yo]\s+/iu)) {
+      assert.doesNotMatch(clause.trim(), command, key)
+      assert.doesNotMatch(clause.trim(), ambiguousCommand, key)
+    }
+    assert.doesNotMatch(text.replace(/(?:^|·)\s*—\s*$/u, ''), /—/u, key)
+  }
+})
 test('service and packaging identity', () => {
   assert.equal(service.version, 5)
   assert.equal(i18n.version, 5)

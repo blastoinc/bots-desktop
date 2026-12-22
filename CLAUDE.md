@@ -1,0 +1,9 @@
+# Blasto Bots Desktop contributor guide
+
+Read spec/service.json and spec/i18n.json before changing behavior. Preserve Blasto v5 additive compatibility with blastoinc/bots. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
+
+- Use CommonJS JavaScript, Node 22 and sandboxed Electron. Keep context isolation, web security and spellcheck enabled and Node integration disabled in every window.
+- Validate top-level IPC senders and IDs. Restrict settings to the exact bundled shell and workspace navigation to its HTTPS origin. Keep the preload bridge narrow. Approval actions only open review.
+- Keep English and Spanish keys and placeholders identical, with nonempty translations. Format dates and times with Intl through src/shared/i18n.js.
+- Preserve settings migrations, recovery and explicit update consent. Review docs/DESKTOP_RELEASE.md before changing packaging.
+- Run installs, tests, packaging and Electron smoke tests only on GitHub Actions. Local checks are limited to node --check and the built-in Node icon generator.

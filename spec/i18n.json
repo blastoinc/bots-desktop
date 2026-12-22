@@ -1,0 +1,15 @@
+{
+  "version": 5,
+  "service": "bots-desktop",
+  "defaultLanguage": "en",
+  "fallback": "en",
+  "languages": ["en", "es"],
+  "locales": {"en": "en-US", "es": "es-ES"},
+  "preferences": ["auto", "en", "es"],
+  "negotiation": ["saved preference", "system BCP-47 list", "en"],
+  "catalogs": {"en": "src/shared/locales/en.json", "es": "src/shared/locales/es.json"},
+  "placeholder": "{{name}}",
+  "parity": {"keys": true, "placeholders": true, "nonEmpty": true},
+  "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"},
+  "surfaces": ["menu", "tray", "dialogs", "notifications", "settings", "shell"]
+}

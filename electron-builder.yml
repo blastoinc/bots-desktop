@@ -1,0 +1,43 @@
+appId: "dev.blasto.bots.desktop"
+productName: "Blasto Bots Desktop"
+asar: true
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+protocols:
+  - name: Blasto Bots
+    schemes: [blasto-bots]
+publish:
+  provider: github
+  owner: blastoinc
+  repo: bots-desktop
+  releaseType: draft
+mac:
+  icon: build/icon.png
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+linux:
+  icon: build/icon.png
+  category: Development
+  mimeTypes: [x-scheme-handler/blasto-bots]
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]

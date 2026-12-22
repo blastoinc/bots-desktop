@@ -1,0 +1,23 @@
+{
+  "name": "bots-desktop",
+  "productName": "Blasto Bots Desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native desktop client for Blasto Bots",
+  "author": "Blasto Inc <support@blasto.dev>",
+  "homepage": "https://bots.blasto.dev",
+  "repository": "github:blastoinc/bots-desktop",
+  "main": "src/main/index.js",
+  "type": "commonjs",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "lint:syntax": "node scripts/syntax.js",
+    "icons": "node scripts/generate-icons.js",
+    "build": "electron-builder --publish never",
+    "dist": "electron-builder"
+  },
+  "dependencies": {"electron-updater": "^6.6.2"},
+  "devDependencies": {"electron": "^40.0.0", "electron-builder": "^26.0.12"}
+}

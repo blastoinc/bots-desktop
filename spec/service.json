@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "id": "bots-desktop",
+  "name": "Blasto Bots Desktop",
+  "repository": "blastoinc/bots-desktop",
+  "appId": "dev.blasto.bots.desktop",
+  "pairsWith": "blastoinc/bots",
+  "workspaceUrl": "https://bots.blasto.dev",
+  "compatibility": {
+    "policy": "additive",
+    "rules": ["Ignore unknown fields and capabilities", "Keep existing v1 meanings", "Treat absent state as unknown", "Version breaking changes separately"],
+    "endpoints": ["/api/capabilities", "/api/health", "/api/state"],
+    "capabilities": ["bots.chat.v1", "bots.ops.v1", "bots.planning.v1", "bots.context.v1", "bots.collaboration.v1"]
+  },
+  "capabilities": ["desktop.tray.v1", "desktop.approvals.v1", "desktop.remote.v1", "desktop.workspaces.v1", "desktop.deepLinks.v1", "desktop.updates.v1"],
+  "deepLinks": {
+    "protocol": "blasto-bots://",
+    "routes": ["bot/<id>", "room/<id>", "approval/<id>", "remote/<sessionId>", "settings"],
+    "idPattern": "^[A-Za-z0-9_-]{1,128}$"
+  },
+  "invariants": ["HTTPS workspace origin only", "Sandbox all windows", "Approval actions only open review", "Only the local shell can change preferences"],
+  "updates": {"provider": "github", "owner": "blastoinc", "repo": "bots-desktop", "prerelease": false, "downgrade": false, "requireConsent": true},
+  "safeMode": {"windowMs": 30000, "threshold": 3, "autoConnect": false, "updates": false, "reset": "local preferences"},
+  "settingsVersion": 2
+}

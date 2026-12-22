@@ -14,6 +14,8 @@ publish:
   repo: bots-desktop
   releaseType: draft
 mac:
+  extendInfo:
+    NSMicrophoneUsageDescription: "Voice chat in Blasto Bots / Chat de voz en Blasto Bots"
   icon: build/icon.png
   category: public.app-category.developer-tools
   hardenedRuntime: true

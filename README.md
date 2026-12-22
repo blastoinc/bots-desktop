@@ -12,13 +12,19 @@ Install a platform package from [GitHub Releases](https://github.com/blastoinc/b
 | Bots | Cmd/Ctrl + 1 |
 | Rooms | Cmd/Ctrl + 2 |
 | Approvals | Cmd/Ctrl + 3 |
+| Remote browser and desktop | Cmd/Ctrl + 4 |
+| Connectors and secrets | Cmd/Ctrl + 5 |
+| Web settings | Cmd/Ctrl + 6 |
+| Workspace home | Cmd/Ctrl + 7 |
+| Find in page | Cmd/Ctrl + F |
+| Back and forward | Cmd/Ctrl + [ and ] |
 | Quit | Cmd/Ctrl + Q |
 
 Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. A dash means a count is unavailable. English and Spanish follow system preferences unless explicitly selected.
 
 ## Workspace integration
 
-The web client can use these methods on `window.blastoDesktop`. Each takes a string ID and returns a promise of a boolean.
+See the [web integration contract](docs/WEB_PARITY.md) for language, theme, sign-in and navigation. The web client can also use these methods on `window.blastoDesktop`. Each takes a string ID and returns a promise of a boolean.
 
 - `notifyApproval(id)` displays a native review request. Clicking it opens the approval page. Only the workspace can make approval decisions.
 - `popOut(sessionId)` opens or focuses a live browser or desktop session.

@@ -7,26 +7,45 @@ function languageMenu(t, preference, change) {
   }
 }
 function jumps(t, go) {
-  return ['bots', 'rooms', 'approvals'].map((name, i) => ({
-    label: t(name), accelerator: 'CmdOrCtrl+' + (i + 1), click: () => go('/' + name)
+  return ['bots', 'rooms', 'approvals', 'remote', 'connectors', 'webSettings', 'home'].map((name, i) => ({
+    label: t(name), accelerator: 'CmdOrCtrl+' + (i + 1), click: () => go(name === 'home' ? '/' : name === 'webSettings' ? '/settings' : '/' + name)
   }))
 }
-function install(Menu, { t, go, settings, language, change, quit }) {
+function install(Menu, { t, go, settings, language, change, quit, navigate }) {
   const role = name => ({ label: t(name), role: name })
   const group = (name, roles) => ({ label: t(name), submenu: roles.map(role) })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Blasto Bots Desktop', submenu: [
+    { label: t('appName'), submenu: [
       role('about'), { label: t('settings'), accelerator: 'CmdOrCtrl+,', click: settings },
       languageMenu(t, language, change),
       ...(process.platform === 'darwin' ? [role('hide')] : []),
       { label: t('quit'), accelerator: 'CmdOrCtrl+Q', click: quit }
     ] },
-    group('edit', ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll']),
+    group('edit', ['undo', 'redo', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll']),
     { label: t('view'), submenu: [
       ...jumps(t, go), { type: 'separator' },
-      ...['reload', 'zoomIn', 'zoomOut', 'resetZoom', 'togglefullscreen'].map(role)
+      ...['back', 'forward', 'find'].map((key, i) => ({
+        label: t(key), accelerator: 'CmdOrCtrl+' + ['[', ']', 'F'][i], click: () => navigate(key)
+      })),
+      ...['reload', 'forceReload', 'zoomIn', 'zoomOut', 'resetZoom', 'togglefullscreen'].map(role)
     ] },
     group('window', ['minimize', 'close'])
   ]))
 }
-module.exports = { install, jumps, languageMenu }
+module.exports = { install, jumps, languageMenu, contextMenu }
+
+function contextMenu(contents, params, t, clipboard) {
+  const items = []
+  if (params.isEditable) {
+    for (const word of params.dictionarySuggestions || []) {
+      items.push({ label: word, click: () => contents.replaceMisspelling(word) })
+    }
+    if (items.length) items.push({ type: 'separator' })
+  }
+  for (const role of ['cut', 'copy', 'paste', 'pasteAndMatchStyle', 'selectAll']) {
+    const flag = role === 'pasteAndMatchStyle' ? 'canPaste' : 'can' + role[0].toUpperCase() + role.slice(1)
+    items.push({ label: t(role), role, enabled: !!params.editFlags[flag] })
+  }
+  if (params.linkURL) items.push({ label: t('copyLink'), click: () => clipboard.writeText(params.linkURL) })
+  return items
+}

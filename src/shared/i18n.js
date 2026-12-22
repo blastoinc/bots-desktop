@@ -19,4 +19,11 @@ function formatDateTime(language, date) {
     dateStyle: 'medium', timeStyle: 'short'
   }).format(date)
 }
-module.exports = { dictionaries, negotiate, translate, formatDateTime }
+function systemLanguage(app, preference) {
+  let preferred, fallback
+  try { preferred = app.getPreferredSystemLanguages() } catch {}
+  try { fallback = app.getLocale() } catch {}
+  return negotiate(preference, [...(Array.isArray(preferred) ? preferred : []), fallback])
+}
+
+module.exports = { dictionaries, systemLanguage, negotiate, translate, formatDateTime }

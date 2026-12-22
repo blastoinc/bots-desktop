@@ -6,10 +6,17 @@
   "languages": ["en", "es"],
   "locales": {"en": "en-US", "es": "es-ES"},
   "preferences": ["auto", "en", "es"],
-  "negotiation": ["saved preference", "system BCP-47 list", "en"],
+  "negotiation": ["saved preference", "app.getPreferredSystemLanguages()", "app.getLocale()", "en"],
   "catalogs": {"en": "src/shared/locales/en.json", "es": "src/shared/locales/es.json"},
   "placeholder": "{{name}}",
   "parity": {"keys": true, "placeholders": true, "nonEmpty": true},
   "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"},
-  "surfaces": ["menu", "tray", "dialogs", "notifications", "settings", "shell"]
+  "surfaces": ["menu", "tray", "dialogs", "notifications", "settings", "shell", "window titles", "OAuth completion", "downloads", "context menu", "find", "microphone"],
+  "workspaceSync": {
+    "partition": "persist:blasto-bots",
+    "Accept-Language": {"en": "en-US,en;q=0.9", "es": "es-ES,es;q=0.9"},
+    "bridge": "blastoDesktop.onLocaleChanged",
+    "event": "blasto:locale-change",
+    "reload": false
+  }
 }

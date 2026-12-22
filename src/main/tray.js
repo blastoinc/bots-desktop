@@ -14,8 +14,10 @@ function trayMenu({ t, go, focus, settings, language, change, quit }, origin, st
 function createTray({ Tray, Menu, nativeImage }, file, focus) {
   const icon = nativeImage.createFromPath(file)
   const tray = new Tray(process.platform === 'darwin' ? icon.resize({ width: 16 }) : icon)
-  tray.setToolTip('Blasto Bots Desktop')
   tray.on('click', focus)
-  return (...args) => tray.setContextMenu(Menu.buildFromTemplate(trayMenu(...args)))
+  return (...args) => {
+    tray.setToolTip(args[0].t('appName'))
+    tray.setContextMenu(Menu.buildFromTemplate(trayMenu(...args)))
+  }
 }
 module.exports = { createTray, trayMenu }

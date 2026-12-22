@@ -35,7 +35,7 @@ test('tray displays status and routes all shortcuts', () => {
   assert.ok(menu.some(item => item.label === 'Bots activos · 7'))
   assert.ok(menu.some(item => item.label === 'Aprobaciones pendientes · 3'))
   menu.filter(item => item.accelerator).forEach(item => item.click())
-  assert.deepEqual(routes, ['/bots', '/rooms', '/approvals'])
+  assert.deepEqual(routes, ['/bots', '/rooms', '/approvals', '/remote', '/connectors', '/settings', '/'])
 })
 
 test('notification actions only open a review once', () => {

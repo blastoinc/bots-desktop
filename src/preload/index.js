@@ -2,7 +2,49 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 if (process.isMainFrame) {
   const invoke = (name, value) => ipcRenderer.invoke('desktop:' + name, value)
+  function subscribe(channel, callback) {
+    if (typeof callback !== 'function') throw new TypeError()
+    const listener = (_, payload) => callback(payload)
+    ipcRenderer.on('desktop:' + channel, listener)
+    return () => ipcRenderer.removeListener('desktop:' + channel, listener)
+  }
+
+  let search
+  subscribe('find', labels => {
+    if (search?.open) return search.querySelector('input').select()
+    search = document.createElement('dialog')
+    const input = document.createElement('input')
+    input.placeholder = labels.find
+    input.setAttribute('aria-label', labels.find)
+    const next = document.createElement('button')
+    next.textContent = labels.next
+    const close = document.createElement('button')
+    close.textContent = labels.close
+    close.onclick = () => search.close()
+    search.onclose = () => {
+      invoke('search', '')
+      search.remove()
+    }
+    next.onclick = () => invoke('search', input.value)
+    input.onkeydown = event => {
+      if (event.key === 'Enter') next.click()
+    }
+    search.append(input, next, close)
+    document.body.append(search)
+    search.showModal()
+    input.focus()
+  })
+  subscribe('locale', language => {
+    if (search?.open) search.close()
+    document.documentElement.lang = language
+    window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: { language } }))
+  })
+  subscribe('theme', detail => window.dispatchEvent(new CustomEvent('blasto:theme-change', { detail })))
   contextBridge.exposeInMainWorld('blastoDesktop', {
+    onLocaleChanged: callback => subscribe('locale', callback),
+    onThemeChanged: callback => subscribe('theme', callback),
+    startOAuthFlow: method => invoke('oauth', method),
+    onAuthCallback: callback => subscribe('auth', callback),
     /** @param {string} id @returns {Promise<boolean>} */
     notifyApproval: id => invoke('approval', id),
     /** @param {string} sessionId @returns {Promise<boolean>} */

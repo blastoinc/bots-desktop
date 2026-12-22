@@ -19,6 +19,7 @@ function render(data) {
   statusLine.textContent = ''
   revision++
 }
+api.onLocaleChanged(() => api.settings().then(render))
 api.settings().then(data => {
   render(data)
   $('#url').value = data.workspaceUrl

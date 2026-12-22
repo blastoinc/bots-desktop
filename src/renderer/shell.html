@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blasto Bots Desktop</title>
+  <title data-text="appName"></title>
   <link rel="stylesheet" href="shell.css">
   <script defer src="shell.js"></script>
 </head>
 <body>
   <main hidden>
-    <header><img src="../../assets/icon-256.png" width="44" height="44" alt="">Blasto Bots Desktop</header>
+    <header><img src="../../assets/icon-256.png" width="44" height="44" alt=""><span data-text="appName"></span></header>
     <aside hidden role="alert"><strong data-text="safe"></strong><p data-text="warning"></p><button id="reset" data-text="reset"></button></aside>
     <h1></h1>
     <p id="hint"></p>
     <form>
       <label for="url" data-text="url"></label>
-      <input id="url" list="recent" required spellcheck="false" autocomplete="off">
+      <input id="url" list="recent" autocomplete="off">
       <datalist id="recent"></datalist>
       <div class="row">
         <label><span data-text="language"></span>
-          <select id="language"><option value="auto" data-text="auto"></option><option value="en">English</option><option value="es">Español</option></select>
+          <select id="language"><option value="auto" data-text="auto"></option><option value="en" data-text="en"></option><option value="es" data-text="es"></option></select>
         </label>
         <label><span data-text="theme"></span>
           <select id="theme"><option value="system" data-text="system"></option><option value="light" data-text="light"></option><option value="dark" data-text="dark"></option></select>

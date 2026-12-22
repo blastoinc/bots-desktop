@@ -62,3 +62,7 @@ test('repository branding', () => {
   }
   visit('.')
 })
+
+test('all JavaScript parses with Node', () => {
+  require('../scripts/syntax')
+})

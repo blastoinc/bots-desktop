@@ -30,7 +30,7 @@ function preferences(partition) {
   }
 }
 
-function guard(contents, origin, local, open, route) {
+function guard(contents, origin, local, open, route, popOut = () => false) {
   const allowed = url => (local && url === shellURL) || trusted(url, origin())
   function redirect(url) {
     if (url.startsWith('blasto-bots:')) return route(url)
@@ -46,7 +46,9 @@ function guard(contents, origin, local, open, route) {
     if (main !== false && !allowed(url)) event.preventDefault()
   })
   contents.setWindowOpenHandler(({ url }) => {
-    if (trusted(url, origin())) contents.loadURL(url).catch(() => {})
+    if (trusted(url, origin())) {
+      if (!popOut(url)) contents.loadURL(url).catch(() => {})
+    }
     else redirect(url)
     return { action: 'deny' }
   })

@@ -9,10 +9,10 @@
   "compatibility": {
     "policy": "additive",
     "rules": ["Ignore unknown fields and capabilities", "Keep existing v1 meanings", "Treat absent state as unknown", "Version breaking changes separately"],
-    "endpoints": ["/api/capabilities", "/api/health", "/api/state"],
+    "endpoints": ["/api/capabilities", "/api/health", "/api/state", "/api/auth/status", "/api/auth/session"],
     "capabilities": ["bots.chat.v1", "bots.ops.v1", "bots.planning.v1", "bots.context.v1", "bots.collaboration.v1"]
   },
-  "capabilities": ["desktop.tray.v1", "desktop.approvals.v1", "desktop.remote.v1", "desktop.workspaces.v1", "desktop.deepLinks.v1", "desktop.updates.v1", "desktop.locale.v1", "desktop.theme.v1", "desktop.oauth.v1", "desktop.downloads.v1", "desktop.contextMenu.v1"],
+  "capabilities": ["desktop.tray.v1", "desktop.approvals.v1", "desktop.remote.v1", "desktop.workspaces.v1", "desktop.deepLinks.v1", "desktop.updates.v1", "desktop.locale.v1", "desktop.theme.v1", "desktop.oauth.v1", "desktop.sso.v1", "desktop.downloads.v1", "desktop.contextMenu.v1"],
   "deepLinks": {
     "protocol": "blasto-bots://",
     "routes": ["bot/<id>", "room/<id>", "approval/<id>", "remote/<sessionId>", "settings", "home", "bots", "rooms", "approvals", "remote", "connectors", "workspace/settings", "auth/callback", "help/docs", "help/assistant"],
@@ -26,16 +26,27 @@
       "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H", "bridge": "openHelpAssistant"}
     },
     "features": ["DMs", "handoffs", "voice_ws", "operations", "planning", "learned context", "browser handoff", "passkeys", "email verification", "password reset"],
-    "webEndpoints": ["/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/remote-sessions", "/api/browser/sessions", "/api/secrets", "/api/connectors/1password", "/api/setup", "/api/login", "/api/logout", "/auth/github"],
+    "webEndpoints": ["/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/remote-sessions", "/api/browser/sessions", "/api/secrets", "/api/connectors/1password", "/api/setup", "/api/login", "/api/logout", "/auth/github", "/api/auth/sso/login", "/api/auth/sso/callback"],
     "partition": "persist:blasto-bots",
     "streams": ["ws", "wss", "text/event-stream"],
     "language": ["Accept-Language", "onLocaleChanged", "blasto:locale-change"],
     "theme": ["system", "light", "dark", "onThemeChanged"],
     "oauthSSO": {"callbacks": ["blasto-bots://auth/callback", "http://127.0.0.1:{port}/auth/callback"], "port": 0, "timeoutSeconds": 180, "loopbackStateRequired": true},
+    "coreSSO": {
+      "discovery": {"status": ["/api/auth/status", "/api/auth/session"], "enabledField": "sso_enabled", "loginUrl": "/api/auth/sso/login", "openid": "/.well-known/openid-configuration", "issuer": "The exact HTTPS origin that the login URL redirects to, or coreOrigin"},
+      "settings": {"coreOrigin": null, "ssoClientId": "bots-desktop"},
+      "client": {"type": "public", "grants": ["authorization_code", "refresh_token"], "pkce": "S256", "scope": "openid profile email offline_access", "redirectUris": ["http://127.0.0.1:*/auth/callback", "blasto-bots://auth/callback"]},
+      "browser": "system",
+      "fallback": "Sign in inside the main window when Core does not redirect back to the desktop client or the browser cannot open",
+      "windowRoutes": ["/authorize", "/api/auth/sso/*", "/logout"],
+      "tokens": {"storage": "Electron safeStorage, or memory without OS encryption", "sentTo": "workspace origin only", "exposedToWeb": false, "refresh": "single use, shared by concurrent requests"},
+      "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "scope": "all Blasto apps"},
+      "withoutCore": "Password, token and /auth/github sign-in are unchanged"
+    },
     "downloads": ["native save dialog", "progress", "click to reveal"],
     "contextMenu": ["editing", "paste and match style", "copy link", "spellcheck"]
   },
-  "invariants": ["HTTPS workspace origin only", "Sandbox all windows", "Approval actions only open review", "Only the local shell can change preferences"],
+  "invariants": ["HTTPS workspace origin only", "Sandbox all windows", "Approval actions only open review", "Only the local shell can change preferences", "Only the main window can open Blasto Core, and only its sign-in and sign-out pages", "Core tokens never reach web pages, logs or other origins"],
   "distribution": {"compiledOnly": true, "main": "dist-app/main.js", "contents": ["dist-app", "assets", "LICENSE", "package.json"]},
   "updates": {"provider": "github", "owner": "blastoinc", "repo": "bots-desktop", "prerelease": false, "downgrade": false, "requireConsent": true},
   "safeMode": {"windowMs": 30000, "threshold": 3, "autoConnect": false, "updates": false, "reset": "local preferences"},

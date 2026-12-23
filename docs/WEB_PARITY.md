@@ -33,11 +33,22 @@ Handle the hash on initial load and on `hashchange`. Desktop preserves the curre
 
 All workspace windows share `persist:blasto-bots`. Users upgrading from the previous partition may need to sign in again. Setup, login and logout use the workspace's `/api/setup`, `/api/login` and `/api/logout`. Email verification and password reset stay with the web service. WebAuthn depends on Chromium, the OS and the site's relying party configuration. Verify passkeys on each target OS.
 
-For browser-based GitHub OAuth or SSO, register `window.blastoDesktop.onAuthCallback(handler)` before calling `startOAuthFlow('loopback')` or `startOAuthFlow('protocol')` on the same bridge in the primary workspace. The promise indicates whether the browser launched. The service must accept `redirect_uri` and `state` on `/auth/github`, validate the destination and return to the requested callback. The handler receives decoded fields for server-side validation and exchange. Browser cookies do not transfer from the system browser.
+For browser-based GitHub OAuth or SSO on a workspace without Blasto Core sign-in, register `window.blastoDesktop.onAuthCallback(handler)` before calling `startOAuthFlow('loopback')` or `startOAuthFlow('protocol')` on the same bridge in the primary workspace. The promise indicates whether the browser launched. The service must accept `redirect_uri` and `state` on `/auth/github`, validate the destination and return to the requested callback. The handler receives decoded fields for server-side validation and exchange. Browser cookies do not transfer from the system browser.
 
 - Loopback listens on an ephemeral IPv4 port at `http://127.0.0.1:{port}/auth/callback`. Return the original state with a code or token. The localized page contains no credentials.
 - Protocol accepts `blasto-bots://auth/callback?code=…&state=…` or a token response. Prefer state even for tokens. For legacy token-only responses the service must independently bind the token to the initiating login.
 - Each flow expires after three minutes and ends on successful delivery, document navigation or quit. Unsolicited cold-start callbacks are ignored.
+
+### Shared Blasto Core sign-in
+
+A workspace uses Blasto Core when `/api/auth/status` or `/api/auth/session` returns `sso_enabled: true` with `sso_login_url: "/api/auth/sso/login"`. Desktop reads the Core origin from the redirect of that URL and checks it against `/.well-known/openid-configuration`.
+
+- **Sign in with Blasto Core** in the app menu, the workspace's own sign-in link and `startOAuthFlow` all open Core in the system browser with Authorization Code and PKCE S256. The Core session in that browser is shared with the other Blasto apps. `onAuthCallback` is not called. Desktop reloads the workspace when sign-in finishes.
+- Desktop keeps the tokens in the main process, encrypted by the OS, and adds the access token as a Bearer header to workspace requests only. It renews the token when needed.
+- **Sign out of all Blasto apps** ends the Core session at `end_session_endpoint` with `id_token_hint`. Signing out in the web client does the same.
+- The main window may show only `/authorize`, `/api/auth/sso/*` and `/logout` on that exact Core origin.
+
+Register a public client in Core with the ID `bots-desktop`, the app `bots` and the redirect URIs `http://127.0.0.1:*/auth/callback` and `blasto-bots://auth/callback`. Without that client, sign-in opens inside the main window and is not shared with other apps. To use another client or to fix the Core origin, set `ssoClientId` or `coreOrigin` in `settings.json` while the app is closed. Both return to their defaults when you connect to another workspace.
 
 ## Language, theme and native features
 

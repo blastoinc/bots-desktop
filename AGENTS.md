@@ -4,6 +4,7 @@ Read spec/service.json and spec/i18n.json before changing behavior. Preserve Bla
 
 - Use CommonJS JavaScript, Node 22 and sandboxed Electron. Keep context isolation, web security and spellcheck enabled and Node integration disabled in every window.
 - Validate top-level IPC senders and IDs. Restrict settings to the exact bundled shell and workspace navigation to its HTTPS origin. Keep the preload bridge narrow. Approval actions only open review.
+- Keep shared Blasto Core sign-in in src/main/sso.js. Trust only the exact Core HTTPS origin found through the workspace or set as `coreOrigin`, and only its sign-in and sign-out pages in the main window. Use the system browser with PKCE S256 and `/auth/callback`. Keep tokens in the main process, encrypted at rest, and send them only to the workspace origin. Sign-out must end the Core session. Leave password, token and `/auth/github` sign-in unchanged for workspaces without Core.
 - Keep English and Spanish keys and placeholders identical, with nonempty translations. Format dates and times with Intl through src/shared/i18n.js.
 - Keep frozen Documentation (`#help/docs`) and the Blasto Core-powered Help Assistant (`#help/assistant`) inside the configured workspace. Keep menu, bridge and deep-link destinations aligned.
 - Preserve settings migrations, recovery and explicit update consent. Review docs/DESKTOP_RELEASE.md and docs/SIGNING.md before changing packaging. Keep signing optional and off by default, and fail when it is on without credentials.

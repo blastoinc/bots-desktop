@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const { workspace } = require('./security')
 const defaults = 'https://bots.blasto.dev'
+const clientId = 'bots-desktop'
 const choose = (value, options) => options.includes(value) ? value : options[0]
 
 function migrate(raw) {
@@ -14,6 +15,10 @@ function migrate(raw) {
   return {
     version: 2, workspaceUrl: url || defaults,
     configured: !!url && (data.configured ?? true) === true,
+    // Optional Core sign-in settings. Without coreOrigin the workspace names its Core.
+    coreOrigin: workspace(data.coreOrigin),
+    ssoClientId: typeof data.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(data.ssoClientId)
+      ? data.ssoClientId : clientId,
     language: choose(data.language, ['auto', 'en', 'es']),
     theme: choose(data.theme, ['system', 'light', 'dark']),
     recentWorkspaces: [...new Set(recent.map(workspace).filter(Boolean))].slice(0, 6),
@@ -45,4 +50,24 @@ function createStore(file) {
   }
   return { read: () => state, save, reset: () => save({}, true) }
 }
-module.exports = { migrate, startup, createStore }
+
+/** Keeps the Core session encrypted by the OS. Without OS encryption it lasts until the app quits. */
+function createVault(file, safeStorage, platform = process.platform) {
+  const secure = () => safeStorage.isEncryptionAvailable() &&
+    (platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')
+  function read() {
+    try {
+      const data = fs.readFileSync(file)
+      return secure() ? JSON.parse(safeStorage.decryptString(data)) : null
+    } catch { return null }
+  }
+  function save(value) {
+    try {
+      if (!value || !secure()) return fs.rmSync(file, { force: true })
+      fs.writeFileSync(file + '.tmp', safeStorage.encryptString(JSON.stringify(value)), { mode: 0o600, flush: true })
+      fs.renameSync(file + '.tmp', file)
+    } catch (error) { console.error('Core session not saved', error.code) }
+  }
+  return { read, save }
+}
+module.exports = { migrate, startup, createStore, createVault }

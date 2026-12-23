@@ -14,6 +14,13 @@ function trusted(value, origin) {
   } catch { return false }
 }
 
+/** The only Core pages that a workspace window may show: sign-in and sign-out. */
+function coreRoute(value, core) {
+  if (!core || !trusted(value, core)) return false
+  const { pathname } = new URL(value)
+  return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
+}
+
 function external(value) {
   try {
     const url = new URL(value)
@@ -30,8 +37,8 @@ function preferences(partition) {
   }
 }
 
-function guard(contents, origin, local, open, route, popOut = () => false) {
-  const allowed = url => (local && url === shellURL) || trusted(url, origin())
+function guard(contents, origin, local, open, route, popOut = () => false, sso = () => false) {
+  const allowed = url => (local && url === shellURL) || trusted(url, origin()) || sso(url)
   function redirect(url) {
     if (url.startsWith('blasto-bots:')) return route(url)
     const target = external(url)
@@ -53,4 +60,4 @@ function guard(contents, origin, local, open, route, popOut = () => false) {
     return { action: 'deny' }
   })
 }
-module.exports = { workspace, trusted, external, preferences, guard, shellURL }
+module.exports = { workspace, trusted, coreRoute, external, preferences, guard, shellURL }

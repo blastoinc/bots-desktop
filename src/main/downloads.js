@@ -2,10 +2,10 @@ const path = require('node:path')
 
 function sanitizeFilename(value, fallback = 'download') {
   let name = String(value || '').split(/[\\/]/).pop()
-    .replace(/[<>:"|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '_')
+    .replace(/[<>:"|?*\x00-\x1f\x7f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '_')
     .trim().replace(/^\.+/, '')
   name = name.replace(/[. ]+$/, '')
-  const extension = path.extname(name)
+  const extension = name.match(/\.tar\.(?:gz|bz2|xz)$/i)?.[0] ?? path.extname(name)
   if (Array.from(name).length > 60) {
     const suffix = extension.length <= 16 ? extension : ''
     name = Array.from(name).slice(0, 60 - suffix.length).join('').replace(/[. ]+$/, '') + suffix

@@ -33,7 +33,9 @@ function preferences(partition) {
   return {
     partition, preload: path.join(__dirname, '../preload/index.js'),
     contextIsolation: true, nodeIntegration: false, sandbox: true,
-    webSecurity: true, spellcheck: true, webviewTag: false
+    webSecurity: true, spellcheck: true, webviewTag: false,
+    // The page still receives drop events. Files dropped elsewhere are ignored.
+    navigateOnDragDrop: false
   }
 }
 

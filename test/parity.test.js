@@ -1,6 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
+const fs = require('node:fs')
+const path = require('node:path')
 const { translate, systemLanguage } = require('../src/shared/i18n')
 const { acceptLanguage, syncHeaders, workspaceRequest, themePayload } = require('../src/main/session')
 const { parse } = require('../src/main/deep-links')
@@ -76,6 +78,70 @@ test('portable download names', () => {
   assert.equal(sanitizeFilename('../a\\CON.txt'), '_CON.txt')
   assert.equal(sanitizeFilename('..'), 'download')
   assert.equal(sanitizeFilename('a:b?.txt. '), 'a_b_.txt')
+})
+
+test('attachment download names are sanitized', () => {
+  for (const [value, expected] of [
+    ['../../report.pdf', 'report.pdf'],
+    ['C:\\temp\\notes.txt', 'notes.txt'],
+    ['informe año.pdf', 'informe año.pdf'],
+    ['"quarter" <1>.xlsx', '_quarter_ _1_.xlsx'],
+    ['a\r\nb.csv', 'a__b.csv'],
+    ['invoice\u202efdp.exe', 'invoice_fdp.exe'],
+    ['\u200efile.txt', '_file.txt'],
+    ['.profile', 'profile'],
+    ['NUL.tar.gz', '_NUL.tar.gz'],
+    ['x'.repeat(200) + '.tar.gz', 'x'.repeat(53) + '.tar.gz'],
+    ['x'.repeat(200) + '.pdf', 'x'.repeat(56) + '.pdf'],
+    ['', 'download']
+  ]) assert.equal(sanitizeFilename(value), expected)
+})
+
+test('attachments prompt for a safe destination and never open', () => {
+  const client = new EventEmitter()
+  const workspaceContents = {}
+  class Notification { static isSupported() { return false } }
+  // Any attempt to open the file fails because shell has no open methods.
+  installDownloads(client, { Notification, app: { getPath: () => 'downloads' }, shell: {} },
+    key => key, () => '', contents => contents === workspaceContents)
+  function download(contents) {
+    const result = { blocked: false }
+    const item = Object.assign(new EventEmitter(), {
+      getURL: () => origin + '/api/attachments/abc', getFilename: () => '../run\u202efdp.exe',
+      setSaveDialogOptions(options) { result.options = options },
+      setSavePath() { assert.fail('the save dialog must not be skipped') },
+      getSavePath: () => '/chosen', getTotalBytes: () => 1, getReceivedBytes: () => 1
+    })
+    client.emit('will-download', { preventDefault() { result.blocked = true } }, item, contents)
+    item.emit('done', {}, 'completed')
+    return result
+  }
+  assert.deepEqual(download(workspaceContents), {
+    blocked: false, options: { title: 'save', defaultPath: path.join('downloads', 'run_fdp.exe') }
+  })
+  assert.deepEqual(download({}), { blocked: true })
+})
+
+test('attachment and context documentation matches the service contract', () => {
+  const { attachments, contextUsage, syncWith, webEndpoints } = require('../spec/service.json').webParity
+  const doc = fs.readFileSync('docs/WEB_PARITY.md', 'utf8')
+  const guide = fs.readFileSync('CLAUDE.md', 'utf8')
+  assert.equal(fs.readFileSync('AGENTS.md', 'utf8'), guide)
+  const section = doc.split('## Files and context\n')[1].split('\n## ')[0]
+  const lower = section.toLowerCase()
+  assert.ok(section.includes(`Up to ${attachments.maxFilesPerMessage} files and ${attachments.maxTotalMB} MB`))
+  for (const value of [...attachments.surfaces, ...attachments.input, ...attachments.categories, ...attachments.blocked]) {
+    assert.ok(lower.includes(value.toLowerCase()), value)
+  }
+  for (const value of [...attachments.archives, attachments.policy, attachments.download,
+    contextUsage.endpoint, contextUsage.field]) assert.ok(section.includes(value), value)
+  for (const endpoint of [attachments.policy, attachments.download, contextUsage.endpoint]) {
+    assert.ok(webEndpoints.includes(endpoint), endpoint)
+  }
+  for (const repo of syncWith) assert.ok(section.includes(repo) && guide.includes(repo), repo)
+  assert.equal(attachments.validation, 'server')
+  assert.equal(contextUsage.source, 'server')
+  for (const text of [doc, guide]) assert.ok(!text.includes('\u2014'))
 })
 
 for (const language of ['en', 'es']) {

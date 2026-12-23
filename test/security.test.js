@@ -44,6 +44,28 @@ test('window security and navigation policy apply to both window types', () => {
   }
 })
 
+test('dropped local files cannot navigate a window or open externally', () => {
+  assert.equal(preferences('test').navigateOnDragDrop, false)
+  for (const local of [true, false]) {
+    const contents = new EventEmitter()
+    const opened = []
+    const loaded = []
+    contents.setWindowOpenHandler = fn => { contents.popup = fn }
+    contents.loadURL = async url => loaded.push(url)
+    guard(contents, () => origin, local, async url => opened.push(url), () => assert.fail('dropped files are not deep links'))
+    for (const url of ['file:///home/user/report.pdf', 'file:///C:/Users/user/page.html', 'file://server/share/a.zip',
+      'FILE:///tmp/a.svg', shellURL + '.html']) {
+      for (const name of ['will-navigate', 'will-redirect']) {
+        let denied = false
+        contents.emit(name, { preventDefault() { denied = true } }, url)
+        assert.equal(denied, true, name + ' ' + url)
+      }
+      assert.equal(contents.popup({ url }).action, 'deny')
+    }
+    assert.deepEqual([...opened, ...loaded], [])
+  }
+})
+
 test('strict deep links map to review and session routes', () => {
   for (const kind of ['bot', 'room', 'approval', 'remote']) {
     assert.equal(parse('blasto-bots://' + kind + '/A_1-2').path, '/' + kind + (kind === 'remote' ? '' : 's') + '/A_1-2')

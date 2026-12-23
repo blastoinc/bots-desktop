@@ -72,6 +72,9 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run build
+      - &compiled
+        name: Verify that packages hold only compiled output
+        run: node scripts/verify-compiled.js --asar dist
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-bots-desktop-${{ runner.os }}
@@ -133,6 +136,7 @@ jobs:
             spctl --assess --type execute --verbose=2 "$app"
             xcrun stapler validate "$app"
           done
+      - *compiled
       - uses: actions/upload-artifact@v4
         with:
           name: signed-bots-desktop-macOS
@@ -213,6 +217,7 @@ jobs:
           $files = @(Get-ChildItem dist/win-unpacked/*.exe, dist/*.exe)
           if ($files.Count -ne 2) { throw "Expected the app and its installer, found $($files.Count) executables." }
           foreach ($file in $files) { ./scripts/sign-windows.ps1 -VerifyOnly -Path $file.FullName }
+      - *compiled
       - uses: actions/upload-artifact@v4
         with:
           name: signed-bots-desktop-Windows
@@ -243,6 +248,7 @@ jobs:
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
           LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
         run: node scripts/sign-linux.js
+      - *compiled
       - uses: actions/upload-artifact@v4
         with:
           name: signed-bots-desktop-Linux

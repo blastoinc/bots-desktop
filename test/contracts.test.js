@@ -63,7 +63,9 @@ test('service and packaging identity', () => {
   assert.deepEqual(service.compatibility.capabilities, supported)
   const config = fs.readFileSync('electron-builder.yml', 'utf8')
   for (const field of [service.appId, service.name, 'blasto-bots', 'owner: blastoinc', 'repo: bots-desktop',
-    'hardenedRuntime: true', 'arm64', 'dmg', 'zip', 'nsis', 'AppImage', 'deb']) assert.ok(config.includes(field), field)
+    'hardenedRuntime: true', 'arm64', 'dmg', 'zip', 'nsis', 'AppImage', 'deb',
+    `main: ${service.distribution.main}`, '"!src/**/*"', '"!node_modules/**/*"']) assert.ok(config.includes(field), field)
+  assert.doesNotMatch(config, /^ +- src\//m)
   assert.equal(require('../package.json').productName, service.name)
 })
 test('PNG headers and dimensions', () => {
@@ -80,7 +82,7 @@ test('repository branding', () => {
   const forbidden = new RegExp([['blasto', '333'].join(''), ['fore', 'man'].join('')].join('|'), 'i')
   function visit(dir) {
     for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (['node_modules', '.git', 'dist', 'package-lock.json'].includes(item.name)) continue
+      if (['node_modules', '.git', 'dist', 'dist-app', 'package-lock.json'].includes(item.name)) continue
       const file = path.join(dir, item.name)
       assert.doesNotMatch(file, forbidden)
       if (item.isDirectory()) visit(file)

@@ -8,3 +8,5 @@ dist-app/
 *.pfx
 *.asc
 *.gpg
+
+docs/blastospec-drift.md

@@ -29,6 +29,25 @@ The native Help menu, deep links and workspace bridge target the main window. Th
 
 Handle the hash on initial load and on `hashchange`. Desktop preserves the current workspace path and query when available and otherwise opens the configured origin at `/`. Blasto Bots supplies the frozen documentation and the Help Assistant powered by Blasto Core.
 
+## Files and context
+
+The composer in conversations and Shared Spaces accepts several files at once through Chromium's native file picker or drag and drop. The web app handles both with standard DOM events, so there is no upload bridge. Files dropped outside the composer are ignored, and the navigation guard blocks `file://` URLs.
+
+| Rule | Value |
+| --- | --- |
+| Per message | Up to 10 files and 50 MB in total. Each category also has its own size limit |
+| Allowed | Images, PDFs, Office documents and spreadsheets, plain text and non-script source, audio, video and archives |
+| Archives | `.zip`, `.tar`, `.gz`, `.tar.gz`, `.tgz`, `.bz2`, `.xz`, `.7z` |
+| Blocked | Executables, scripts, active HTML, SVG and files with macros |
+
+The Bots server owns and enforces these rules. `GET /api/attachments/policy` is the authoritative list, and desktop does not check files itself. Uploads go to `POST /api/attachments`.
+
+Attachments download from `/api/attachments/{id}`. Desktop sanitizes the suggested filename, removing paths, control characters and text direction overrides, then asks where to save. It never opens or runs a downloaded file. Clicking the completion notification only reveals it in its folder.
+
+The web workspace shows the context usage indicator from the server's `context_usage` field and `GET /api/threads/{id}/context`. Desktop does not build, estimate or duplicate context.
+
+Keep this contract in sync with [blastoinc/bots](https://github.com/blastoinc/bots) and [blastoinc/bots-mobile](https://github.com/blastoinc/bots-mobile).
+
 ## Session and sign-in
 
 All workspace windows share `persist:blasto-bots`. Users upgrading from the previous partition may need to sign in again. Setup, login and logout use the workspace's `/api/setup`, `/api/login` and `/api/logout`. Email verification and password reset stay with the web service. WebAuthn depends on Chromium, the OS and the site's relying party configuration. Verify passkeys on each target OS.

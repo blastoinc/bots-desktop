@@ -7,4 +7,5 @@ Read spec/service.json and spec/i18n.json before changing behavior. Preserve Bla
 - Keep English and Spanish keys and placeholders identical, with nonempty translations. Format dates and times with Intl through src/shared/i18n.js.
 - Keep frozen Documentation (`#help/docs`) and the Blasto Core-powered Help Assistant (`#help/assistant`) inside the configured workspace. Keep menu, bridge and deep-link destinations aligned.
 - Preserve settings migrations, recovery and explicit update consent. Review docs/DESKTOP_RELEASE.md and docs/SIGNING.md before changing packaging. Keep signing optional and off by default, and fail when it is on without credentials.
+- Ship compiled output only. Packages contain minified `dist-app/`, `assets/`, `LICENSE` and package.json, never raw source, source maps, tests, specs, scripts or `node_modules`. Development and tests run from `src/`. Add any new `__dirname` path to scripts/bundle-app.js and keep scripts/verify-compiled.js in CI and before every package upload.
 - Run installs, tests, packaging and Electron smoke tests only on GitHub Actions. Local checks are limited to node --check and the built-in Node icon generator.

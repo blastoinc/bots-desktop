@@ -15,7 +15,8 @@
     "test": "node --test test/*.test.js",
     "lint:syntax": "node scripts/syntax.js",
     "icons": "node scripts/generate-icons.js",
-    "build": "electron-builder --publish never"
+    "bundle": "node scripts/bundle-app.js",
+    "build": "npm run bundle && electron-builder --publish never"
   },
   "dependencies": {"electron-updater": "^6.6.2"},
   "devDependencies": {"electron": "^40.0.0", "electron-builder": "^26.0.12"}

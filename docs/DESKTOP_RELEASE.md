@@ -46,7 +46,7 @@ The recommended path is a public, read-only Cloudflare R2 bucket on `downloads.b
 6. In the blastoinc/website repository, add English and Spanish download links to the Bots page. Label the two Mac builds Apple silicon and Intel. Show the Linux key fingerprint and [verification commands](SIGNING.md#linux-gpg).
 7. Publish the draft in this repository as the internal record of what shipped.
 
-Anyone with a link can download the installers. Access to a workspace still requires sign-in. Keep credentials and private source maps out of the packages.
+Anyone with a link can download the installers. Access to a workspace still requires sign-in. Packages hold only compiled output. `npm run build` bundles and minifies `src/` into `dist-app/`, and `scripts/verify-compiled.js` blocks the upload if an `app.asar` contains raw source, source maps, tests, specs or `node_modules`. Keep credentials out of the packages.
 
 ## Update behavior
 

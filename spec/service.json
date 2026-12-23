@@ -50,6 +50,7 @@
     "contextMenu": ["editing", "paste and match style", "copy link", "spellcheck"]
   },
   "invariants": ["HTTPS workspace origin only", "Sandbox all windows", "Approval actions only open review", "Only the local shell can change preferences", "Dropped files never navigate a window", "Downloads prompt for a destination and never open automatically"],
+  "distribution": {"compiledOnly": true, "main": "dist-app/main.js", "contents": ["dist-app", "assets", "LICENSE", "package.json"]},
   "updates": {"provider": "github", "owner": "blastoinc", "repo": "bots-desktop", "prerelease": false, "downgrade": false, "requireConsent": true},
   "safeMode": {"windowMs": 30000, "threshold": 3, "autoConnect": false, "updates": false, "reset": "local preferences"},
   "settingsVersion": 2

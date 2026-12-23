@@ -4,7 +4,7 @@ Blasto Inc’s Electron client for [Blasto Bots](https://github.com/blastoinc/bo
 
 ## Get started
 
-Install a platform package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases). On first launch, confirm the HTTPS origin of a workspace you trust. Choose **Check connection** to probe the service, then **Connect** to sign in. The probe is optional because some deployments require authentication.
+Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, confirm the HTTPS origin of a workspace you trust. Choose **Check connection** to probe the service, then **Connect** to sign in. The probe is optional because some deployments require authentication.
 
 | Action | Shortcut |
 | --- | --- |
@@ -56,4 +56,4 @@ Settings live in Electron’s user data directory in `settings.json`. The app ke
 
 Use Node 22 and CommonJS. GitHub Actions installs dependencies, checks syntax, runs Node tests and packages installers. Keep tests, builds and Electron launches on CI. Local asset regeneration uses `node scripts/generate-icons.js`. Check individual files with `node --check`.
 
-See the [service contract](spec/service.json), [language contract](spec/i18n.json) and [release guide](docs/DESKTOP_RELEASE.md).
+See the [service contract](spec/service.json), [language contract](spec/i18n.json), [release guide](docs/DESKTOP_RELEASE.md) and [signing setup](docs/SIGNING.md).

@@ -2,22 +2,54 @@
 
 ## Prepare
 
-1. Review the GitHub Actions CI run and update the version in package.json. Keep the application ID and GitHub provider stable so installed clients can find updates.
-2. Run the Release workflow manually. Each runner installs dependencies with Node 22, checks syntax, runs tests, then invokes electron-builder with publishing disabled. Download the per-OS artifacts. Manual dispatch never uploads to Releases, even on a tag.
-3. Configure repository secrets for a signed release. Restrict tag creation and workflow changes to trusted maintainers. Keep signing material out of source control and logs.
+1. Review the GitHub Actions CI run and update the version in package.json. Keep the application ID stable so installed clients can find updates.
+2. Run the Release workflow manually. Each runner installs dependencies with Node 22, checks syntax, runs tests and builds packages. Download the per-OS artifacts. A manual run never uploads to Releases, even on a tag.
+3. Configure [package signing](SIGNING.md) and run the workflow again from `main` with **sign** checked. Restrict tag creation and workflow changes to trusted maintainers. Keep signing material out of source control and logs.
 
-| Target | Inputs and outputs |
-| --- | --- |
-| macOS | Set MAC_CERT to a base64 Developer ID Application PKCS#12 export and MAC_PASSWORD to its password. Set APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID for notarization. The hardened runtime uses build/entitlements.mac.plist. Review the JIT entitlement with each Electron upgrade. Build both arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. |
-| Windows | Set WINDOWS_CERT to the base64 signing PFX and WINDOWS_PASSWORD to its password. Electron Builder signs the x64 app and NSIS installer. Check the publisher identity and timestamp before distribution. |
-| Linux | The Ubuntu runner produces x64 AppImage and Debian packages. AppImage users need executable permissions and desktop integration for protocol registration. Replace Debian packages via the system package manager. |
+Pull requests that change packaging files also build unsigned packages on all three platforms.
 
-## Stage and publish
+| Target | Outputs | With signing on |
+| --- | --- | --- |
+| macOS | arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. Review the JIT entitlement in build/entitlements.mac.plist with each Electron upgrade. | Developer ID Application signature with the hardened runtime, notarized and stapled |
+| Windows | x64 NSIS installer | App, elevation helper, uninstaller and installer signed with Azure Artifact Signing |
+| Linux | x64 AppImage and Debian packages. AppImage users need executable permissions and desktop integration for protocol registration. Replace Debian packages via the system package manager. | Detached GPG `.asc` signature per package, plus the public key |
 
-Set RELEASE_TOKEN to a repository-scoped GitHub token with contents write access. A push of a v-prefixed tag matching the package version enables uploads to a draft release. Without the token, a tag build produces workflow artifacts only. Signing credentials are required for macOS and Windows uploads. A failed matrix can leave a partial draft.
+## Stage an internal release
 
-Before publishing, verify that every runner succeeded. Inspect macOS signature, notarization and stapling results, Windows signature status and Linux package metadata. Check both Mac architectures. Retain installer names, ZIPs, blockmaps and all latest update YAML files exactly as generated. Verify each metadata URL, size and SHA-512 against the uploaded artifact. Publish the complete draft as a stable GitHub Release after review.
+GitHub Releases in this private repository are an internal release record. Customers cannot open them.
+
+Set `SIGN_PACKAGES` to `true` and `RELEASE_TOKEN` to a repository-scoped GitHub token with contents write access. Pushing a v-prefixed tag that matches the package version then signs every package and creates one draft release after all three platforms succeed. Without the token, a signed tag build produces workflow artifacts only. Without `SIGN_PACKAGES`, a tag build produces unsigned artifacts and no draft. If a draft for the tag already exists, review and remove it before retrying.
+
+Before publishing the draft, install each package. Inspect macOS notarization, Windows signature status and Linux signatures. Check both Mac architectures. Keep installer names, ZIPs, blockmaps and all latest update YAML files exactly as generated. Verify each metadata URL, size and SHA-512 against the uploaded artifact.
+
+## Distribute signed installers
+
+There is no public download location for Bots Desktop yet. As of December 2026, blasto.dev has no download page and links to no Bots Desktop installer. The repository can stay private because customers only need the built packages.
+
+The recommended path is a public, read-only Cloudflare R2 bucket on `downloads.blasto.dev`, linked from [blasto.dev/bots](https://blasto.dev/bots/). Neither the bucket nor the links exist until an operator creates them.
+
+1. In the Cloudflare account that hosts blasto.dev, create an R2 bucket for downloads. Under **Settings → Custom Domains**, connect `downloads.blasto.dev`. Leave the `r2.dev` URL disabled. Use this bucket for public files only.
+2. Take the files from the reviewed draft release. Never upload `unsigned-` artifacts.
+3. Upload everything to `bots-desktop/`, keeping the filenames. Upload the `latest*.yml` files last so they never point to a missing package.
+
+   ```text
+   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg
+   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-mac-x64.dmg
+   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-win-x64.exe
+   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-x86_64.AppImage
+   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-amd64.deb
+   https://downloads.blasto.dev/bots-desktop/blasto-linux-signing-key.asc
+   ```
+
+4. Never replace a versioned file after publication. Ship a higher version instead. Give versioned files a long cache lifetime and `latest*.yml` a short one.
+5. Download each file in a signed-out browser and check its signature again.
+6. In the blastoinc/website repository, add English and Spanish download links to the Bots page. Label the two Mac builds Apple silicon and Intel. Show the Linux key fingerprint and [verification commands](SIGNING.md#linux-gpg).
+7. Publish the draft in this repository as the internal record of what shipped.
+
+Anyone with a link can download the installers. Access to a workspace still requires sign-in. Keep credentials and private source maps out of the packages.
 
 ## Update behavior
 
-Packaged clients check GitHub Releases at startup outside recovery mode. The user confirms download and restart separately. Prereleases, downgrades and automatic installation at quit are disabled. Linux updates run only for AppImage. For a faulty release, withdraw the affected assets and ship a corrected higher version. Preserve settings migrations across upgrades.
+Packaged clients check for updates at startup outside recovery mode. The user confirms download and restart separately. Prereleases, downgrades and automatic installation at quit are disabled. Linux updates run only for AppImage. For a faulty release, withdraw the affected assets and ship a corrected higher version. Preserve settings migrations across upgrades.
+
+**Updates do not reach customers yet.** The updater reads GitHub Releases, which returns an error to clients without access to this private repository. Never ship a GitHub token in the app to work around this. Once the public location is live and before the first public release, change `publish` in electron-builder.yml to the `generic` provider with `https://downloads.blasto.dev/bots-desktop`, and update `updates` in spec/service.json and the packaging test to match. Clients installed before that change need one manual download.

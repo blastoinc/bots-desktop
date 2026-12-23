@@ -44,13 +44,13 @@ The **Help** menu opens the documentation frozen with your version of Blasto Bot
 | `blasto-bots://help/assistant` | `#help/assistant` |
 | `blasto-bots://settings` | Local preferences |
 
-IDs accept up to 128 ASCII letters, digits, underscores and hyphens. Links use the selected origin. External HTTPS and mail links open in the system handler. Cross-origin redirects are blocked.
+IDs accept up to 128 ASCII letters, digits, underscores and hyphens. Links use the selected origin. External HTTPS and mail links open in the system handler. Cross-origin redirects are blocked, except to the sign-in and sign-out pages of the workspace's Blasto Core.
 
 The client expects JSON from three same-origin GET endpoints. It recognizes capability names in an array or enabled-key map at the root or under `capabilities` at `/api/capabilities`. A successful JSON object from `/api/health` indicates connectivity unless it reports failure. At `/api/state`, the client reads `activeBotCount` and `pendingApprovalCount` or counts statuses in `bots` and `approvals`, optionally under `state`. The route and payload conventions above are integration assumptions to verify against the deployed service.
 
 ## Recovery and privacy
 
-Settings live in Electron’s user data directory in `settings.json`. The app keeps six recent origins. Three successive unclean launches detected within 30 seconds of each respective start trigger recovery. Retry the workspace or reset preferences. Reset clears recent origins, appearance, language and saved bounds. Browser cookies and site data persist in the Blasto session. Sign out of the workspace before switching accounts.
+Settings live in Electron’s user data directory in `settings.json`. The app keeps six recent origins. Three successive unclean launches detected within 30 seconds of each respective start trigger recovery. Retry the workspace or reset preferences. Reset clears recent origins, appearance, language and saved bounds. Browser cookies and site data persist in the Blasto session. Sign out of the workspace before switching accounts. With [shared Blasto Core sign-in](docs/WEB_PARITY.md#shared-blasto-core-sign-in), the session is stored separately, encrypted by the OS, and signing out ends it in every Blasto app.
 
 ## Development
 

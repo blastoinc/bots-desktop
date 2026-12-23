@@ -101,4 +101,4 @@ function authManager(language, launch, focus) {
   return { start, cancel, receive: data => active?.method === 'protocol' && active.complete(data) }
 }
 
-module.exports = { parseAuthCallback, startLoopbackAuth, authManager }
+module.exports = { callback, timeoutMs, parseAuthCallback, startLoopbackAuth, authManager }

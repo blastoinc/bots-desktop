@@ -4,7 +4,7 @@ const path = require('node:path')
 const { workspace, trusted, preferences, guard, shellURL } = require('./security')
 const help = require('./help')
 const links = require('./deep-links')
-const { createStore, startup } = require('./store')
+const { createStore, createVault, startup } = require('./store')
 const { dictionaries, systemLanguage, translate, formatDateTime } = require('../shared/i18n')
 const { discover } = require('./api')
 const { notifyApproval } = require('./notifications')
@@ -16,8 +16,9 @@ const { updates } = require('./updater')
 const { partition, workspaceRequest, syncHeaders, themePayload } = require('./session')
 const { installDownloads } = require('./downloads')
 const { authManager } = require('./auth')
+const { loginPath, createRequest, ssoManager } = require('./sso')
 
-let auth
+let auth, sso
 let main, store, remote, refreshTray, client
 let safe = false
 let quitting = false
@@ -40,7 +41,7 @@ function focus() {
   main.focus()
 }
 function dispatch(link) {
-  if (link.kind === 'auth') return auth?.receive(link.data)
+  if (link.kind === 'auth') return sso?.receive(link.data) || auth?.receive(link.data)
   if (!main) {
     pending = link
     return
@@ -99,13 +100,43 @@ function navigate(key) {
 function menus() {
   const actions = {
     focus, go, t, navigate, settings: () => showShell('settings'), language: read().language,
-    change, quit: () => app.quit()
+    change, quit: () => app.quit(), sso: sso.enabled() && { signIn, signOut }
   }
   install(Menu, actions)
   refreshTray(actions, origin(), status)
 }
+function ssoMessage(key) {
+  focus()
+  dialog.showMessageBox(main, { type: 'warning', message: t(key), buttons: [t('close')] }).catch(() => {})
+}
+/** Signs in through the system browser, whose Core session all Blasto apps share, or else in this window. */
+async function signIn(method) {
+  const source = activeOrigin()
+  const started = await sso.signIn(method)
+  if (started !== false || !source || source !== activeOrigin()) return !!started
+  if (!sso.enabled()) {
+    ssoMessage('ssoFailed')
+    return false
+  }
+  sso.forget()
+  go(loginPath)
+  return true
+}
+async function signOut() {
+  const source = activeOrigin()
+  if (!source) return
+  remote.clear()
+  // The first call drops the token at once, so the second ends a session made in this window.
+  const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/logout', {
+    method: 'POST', redirect: 'error', credentials: 'include', signal: AbortSignal.timeout(10000)
+  }).then(response => response.ok, () => false)])
+  if (source !== activeOrigin()) return
+  go()
+  if (results.includes(false)) ssoMessage('ssoSignOutFailed')
+}
 async function poll() {
   if (safe || !read().configured || quitting) return
+  sso.find().catch(() => {})
   const target = origin()
   const result = await discover(target, client.fetch.bind(client))
   if (!quitting && !safe && read().configured && origin() === target) {
@@ -144,7 +175,7 @@ function windowFor(primary) {
       if (!match) return false
       remote.open(match[1], false, url)
       return true
-    })
+    }, url => primary && sso.allows(url))
   return win
 }
 function snapshot() {
@@ -169,7 +200,10 @@ function bindIPC() {
     else sender.stopFindInPage('keepSelection')
     return true
   })
-  handle('oauth', false, (method, frame, sender) => sender === main.webContents && auth.start(frame, method))
+  handle('oauth', false, async (method, frame, sender) => {
+    if (sender !== main.webContents) return false
+    return await sso.find().catch(() => null) ? signIn(method) : auth.start(frame, method)
+  })
   handle('settings', true, snapshot)
   handle('preferences', true, ({ language, theme }) => {
     const previous = read()
@@ -195,6 +229,8 @@ function bindIPC() {
     if (!target) return false
     if (target !== origin()) {
       remote.clear()
+      sso.forget()
+      store.save({ coreOrigin: null, ssoClientId: null })
       pending = null
       status = {}
     }
@@ -212,6 +248,7 @@ function bindIPC() {
   })
   handle('reset', true, () => {
     remote.clear()
+    sso.forget()
     store.reset()
     safe = false
     pending = null
@@ -241,7 +278,17 @@ function ready() {
   setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
   nativeTheme.themeSource = read().theme
   client = session.fromPartition(partition)
-  syncHeaders(client, origin, language)
+  sso = ssoManager({
+    origin: activeOrigin, settings: read, language, request: createRequest(electron.net),
+    launch: url => shell.openExternal(url), changed: menus,
+    vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
+    done(ok) {
+      if (!ok) return ssoMessage('ssoFailed')
+      go()
+      poll()
+    }
+  })
+  syncHeaders(client, origin, language, sso.token)
   installDownloads(client, electron, t, now, isWorkspace)
   auth = authManager(language, url => shell.openExternal(url), focus)
   nativeTheme.on('updated', syncTheme)
@@ -273,9 +320,17 @@ function ready() {
     if (details.resourceType !== 'mainFrame') return done({})
     const local = details.url === shellURL && details.webContentsId === main?.webContents.id && !!mode
     const allowed = !safe && read().configured && trusted(details.url, origin())
-    done({ cancel: !local && !allowed })
+    const core = details.webContentsId === main?.webContents.id && sso.allows(details.url)
+    // The web client opens this page after its own sign-out, so end the desktop session with it.
+    if (core && new URL(details.url).pathname === '/logout') sso.signOut()
+    done({ cancel: !local && !allowed && !core })
   })
   main = windowFor(true)
+  main.webContents.on('will-navigate', (event, url) => {
+    if (!trusted(url, activeOrigin()) || new URL(url).pathname !== loginPath) return
+    event.preventDefault()
+    signIn()
+  })
   main.webContents.on('did-start-navigation', (event, details, inPlace, top) => {
     if ((event.isMainFrame ?? details?.isMainFrame ?? top) &&
         !(event.isSameDocument ?? details?.isSameDocument ?? inPlace)) auth.cancel()
@@ -292,7 +347,7 @@ function ready() {
     }
   })
   main.webContents.on('did-fail-load', (_, code, description, url, top) => {
-    if (top && code !== -3 && !mode && !quitting && trusted(url, origin())) showShell('offline')
+    if (top && code !== -3 && !mode && !quitting && (trusted(url, origin()) || sso.allows(url))) showShell('offline')
   })
   main.webContents.on('render-process-gone', () => {
     if (quitting) return
@@ -301,7 +356,7 @@ function ready() {
     app.exit(1)
   })
   app.on('activate', focus)
-  const prepareQuit = () => { quitting = true; auth.cancel() }
+  const prepareQuit = () => { quitting = true; auth.cancel(); sso.cancel() }
   app.on('before-quit', prepareQuit)
   // On macOS the native updater closes windows before app's before-quit.
   if (process.platform === 'darwin') electron.autoUpdater.on('before-quit-for-update', prepareQuit)

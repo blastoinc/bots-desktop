@@ -14,6 +14,8 @@ const { install, contextMenu } = require('./menu')
 const { updates } = require('./updater')
 
 const { partition, workspaceRequest, syncHeaders, themePayload } = require('./session')
+const { canvasColor } = require('../shared/theme')
+const { readProfileTheme, writeProfileTheme } = require('./theme')
 const { installDownloads } = require('./downloads')
 const { authManager } = require('./auth')
 const { loginPath, createRequest, ssoManager } = require('./sso')
@@ -100,11 +102,41 @@ function syncLocale() {
     contents.send('desktop:locale', language())
   }
 }
+function currentTheme() {
+  return themePayload(nativeTheme, read().theme_preference)
+}
+function paintWindows() {
+  const color = canvasColor(read().theme_preference, nativeTheme.shouldUseDarkColors)
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.setBackgroundColor(color)
+  }
+}
+function applyThemePreference(value) {
+  nativeTheme.themeSource = value
+  paintWindows()
+  syncTheme()
+}
 function syncTheme() {
+  const detail = currentTheme()
   for (const win of BrowserWindow.getAllWindows()) {
     const contents = win === main ? page : win.webContents
-    contents.send('desktop:theme', themePayload(nativeTheme))
+    contents.send('desktop:theme', detail)
   }
+}
+async function pullProfileTheme() {
+  const source = activeOrigin()
+  if (!source || !client) return
+  const profile = await readProfileTheme(source, client.fetch.bind(client))
+  if (!profile?.synced || source !== activeOrigin()) return
+  if (profile.theme_preference === read().theme_preference) return
+  store.save({ theme_preference: profile.theme_preference, theme: profile.theme_preference })
+  applyThemePreference(read().theme_preference)
+}
+async function pushProfileTheme(theme_preference) {
+  const source = activeOrigin()
+  if (!source || !client) return false
+  const profile = await writeProfileTheme(source, client.fetch.bind(client), theme_preference)
+  return profile?.synced === true
 }
 function navigate(key) {
   const focused = BrowserWindow.getFocusedWindow()
@@ -161,6 +193,7 @@ async function poll() {
   if (!quitting && !safe && read().configured && origin() === target) {
     status = result
     menus()
+    if (result.online) pullProfileTheme().catch(() => {})
   }
 }
 function windowFor(primary) {
@@ -172,17 +205,18 @@ function windowFor(primary) {
     width: 1160, height: 800, minWidth: 640, minHeight: 480,
     ...(primary && visible ? bounds : {}),
     title: t('appName'), icon: asset('icon-256.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#f7f6f2',
-    webPreferences: preferences(partition)
+    backgroundColor: canvasColor(read().theme_preference, nativeTheme.shouldUseDarkColors),
+    webPreferences: preferences(partition, read().theme_preference)
   })
   let contents = win.webContents
   if (primary) {
-    const view = new electron.WebContentsView({ webPreferences: preferences(partition) })
+    const view = new electron.WebContentsView({ webPreferences: preferences(partition, read().theme_preference) })
     win.contentView.addChildView(view)
     page = view.webContents
     contents = page
     updateHeader = mountHeader(electron, win, view, switcher, () => ({
-      active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()]
+      active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()],
+      theme: read().theme_preference
     }))
     win.on('focus', () => switcher.refresh('focus'))
   }
@@ -195,7 +229,7 @@ function windowFor(primary) {
     }
     updateTitle(win)
     contents.send('desktop:locale', language())
-    contents.send('desktop:theme', themePayload(nativeTheme))
+    contents.send('desktop:theme', currentTheme())
   })
   contents.on('context-menu', (_, params) => {
     Menu.buildFromTemplate(contextMenu(contents, params, t, electron.clipboard)).popup({ window: win })
@@ -213,8 +247,8 @@ function windowFor(primary) {
   return win
 }
 function snapshot() {
-  const { language: preference, theme, workspaceUrl, recentWorkspaces } = read()
-  return { preference, theme, workspaceUrl, recentWorkspaces, safe, mode,
+  const { language: preference, theme, theme_preference, workspaceUrl, recentWorkspaces } = read()
+  return { preference, theme, theme_preference, workspaceUrl, recentWorkspaces, safe, mode,
     language: language(), strings: dictionaries[language()] }
 }
 function connect(target) {
@@ -235,6 +269,7 @@ function connect(target) {
     if (!link || link.kind === 'remote') go()
     if (link) dispatch(link)
     poll()
+    pullProfileTheme().catch(() => {})
   })
   return true
 }
@@ -260,16 +295,16 @@ function bindIPC() {
     return await sso.find().catch(() => null) ? signIn(method) : auth.start(frame, method)
   })
   handle('settings', true, snapshot)
-  handle('preferences', true, ({ language, theme }) => {
+  handle('preferences', true, async ({ language, theme, theme_preference }) => {
     const previous = read()
-    store.save({ language, theme })
-    if (previous.theme !== read().theme) {
-      nativeTheme.themeSource = read().theme
-      syncTheme()
-    }
+    const next = theme_preference ?? theme
+    store.save({ language, theme: next, theme_preference: next })
+    if (previous.theme_preference !== read().theme_preference) applyThemePreference(read().theme_preference)
     menus()
     if (previous.language !== read().language) syncLocale()
-    return snapshot()
+    const synced = previous.theme_preference === read().theme_preference
+      ? undefined : await pushProfileTheme(read().theme_preference)
+    return { ...snapshot(), synced }
   })
   handle('check', true, async value => {
     const target = workspaceOrigin(value)
@@ -294,7 +329,7 @@ function bindIPC() {
     safe = false
     pending = null
     status = { online: false }
-    nativeTheme.themeSource = 'system'
+    applyThemePreference('system')
     syncLocale()
     menus()
     showShell('welcome')
@@ -317,24 +352,28 @@ function ready() {
   store.save(boot)
   safe = boot.safe
   setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
-  nativeTheme.themeSource = read().theme
+  nativeTheme.themeSource = read().theme_preference
   client = session.fromPartition(partition)
   sso = ssoManager({
     origin: activeOrigin, settings: read, language, request: createRequest(electron.net),
-    launch: url => shell.openExternal(url), changed: menus,
+    launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(),
     vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
     done(ok) {
       if (!ok) return ssoMessage('ssoFailed')
       switcher.clear()
       go()
       poll()
+      pullProfileTheme().catch(() => {})
     }
   })
   switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   syncHeaders(client, origin, language, sso.token)
   installDownloads(client, electron, t, now, isWorkspace)
-  auth = authManager(language, url => shell.openExternal(url), focus)
-  nativeTheme.on('updated', syncTheme)
+  auth = authManager(language, url => shell.openExternal(url), focus, () => currentTheme())
+  nativeTheme.on('updated', () => {
+    paintWindows()
+    syncTheme()
+  })
   const microphone = new WeakMap()
   client.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
     permission === 'media' && details.mediaType === 'audio' && isWorkspace(contents) &&
@@ -366,6 +405,7 @@ function ready() {
         ['/api/auth/sso/callback', '/auth/github/callback'].includes(path)) {
       switcher.clear()
       switcher.refresh('auth')
+      pullProfileTheme().catch(() => {})
     } else if (path === '/api/entitlements/sync') switcher.refresh('sync')
     else {
       const key = Object.keys(responseHeaders || {}).find(name => name.toLowerCase() === 'x-entitlements-revision')

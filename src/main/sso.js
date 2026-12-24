@@ -103,7 +103,7 @@ async function exchange(request, grant, fields) {
   }
 }
 
-function ssoManager({ origin, settings, language, request, launch, vault, changed, done }) {
+function ssoManager({ origin, settings, language, request, launch, vault, changed, done, theme = () => ({}) }) {
   let found, flow, refreshing
   let session = vault.read()
   if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access', 'idToken'].every(key => text(session?.[key])) ||
@@ -172,7 +172,7 @@ function ssoManager({ origin, settings, language, request, launch, vault, change
       }
       let close = () => {}
       if (method === 'loopback') {
-        const listener = await startLoopbackAuth({ state, language, complete: attempt.complete })
+        const listener = await startLoopbackAuth({ state, language, complete: attempt.complete, theme })
         redirectUri = listener.redirectUri
         close = listener.close
         if (flow !== attempt) { close(); return null }

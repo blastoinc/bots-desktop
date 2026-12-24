@@ -50,9 +50,11 @@ function external(value) {
   return null
 }
 
-function preferences(partition) {
+function preferences(partition, themePreference) {
+  const { argument } = require('../shared/theme')
   return {
     partition, preload: path.join(__dirname, '../preload/index.js'),
+    additionalArguments: [argument(themePreference)],
     contextIsolation: true, nodeIntegration: false, sandbox: true,
     webSecurity: true, spellcheck: true, webviewTag: false,
     // The page still receives drop events. Files dropped elsewhere are ignored.

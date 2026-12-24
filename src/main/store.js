@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const { workspace, workspaceOrigin } = require('./security')
+const { choose: themePreference } = require('../shared/theme')
 const defaults = 'https://bots.blasto.dev'
 const clientId = 'bots-desktop'
 const choose = (value, options) => options.includes(value) ? value : options[0]
@@ -20,7 +21,8 @@ function migrate(raw) {
     ssoClientId: typeof data.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(data.ssoClientId)
       ? data.ssoClientId : clientId,
     language: choose(data.language, ['auto', 'en', 'es']),
-    theme: choose(data.theme, ['system', 'light', 'dark']),
+    theme: themePreference(data.theme_preference ?? data.theme),
+    theme_preference: themePreference(data.theme_preference ?? data.theme),
     recentWorkspaces: [...new Set(recent.map(workspaceOrigin).filter(Boolean))].slice(0, 6),
     bounds: valid ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null,
     started: Number.isSafeInteger(data.started) ? data.started : null,

@@ -1,4 +1,5 @@
 const { trusted } = require('./security')
+const { payload } = require('../shared/theme')
 const partition = 'persist:blasto-bots'
 
 function acceptLanguage(language) {
@@ -47,8 +48,8 @@ function syncHeaders(client, origin, language, token = () => null) {
   })
 }
 
-function themePayload(theme) {
-  return { source: theme.themeSource, dark: theme.shouldUseDarkColors }
+function themePayload(theme, themePreference) {
+  return payload(theme, themePreference)
 }
 
 module.exports = { partition, acceptLanguage, workspaceRequest, syncHeaders, themePayload }

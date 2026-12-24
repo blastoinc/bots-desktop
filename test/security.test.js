@@ -21,7 +21,8 @@ test('workspace accepts only credential-free HTTPS origins', () => {
 })
 
 test('window security and navigation policy apply to both window types', () => {
-  const prefs = preferences('test')
+  const prefs = preferences('test', 'dark')
+  assert.deepEqual(prefs.additionalArguments, ['--blasto-theme=dark'])
   for (const k of ['contextIsolation', 'sandbox', 'webSecurity', 'spellcheck']) assert.equal(prefs[k], true)
   assert.equal(prefs.nodeIntegration, false)
   for (const local of [true, false]) {

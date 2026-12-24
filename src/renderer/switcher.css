@@ -1,76 +1,84 @@
 :root {
-  --bg:#f7f6f2; --surface:#fffefa; --ink:#1f1e1d; --muted:#5b5c53; --line:#d9d9cf;
-  --accent:#ad4828; --soft:#fff1e6; --hover:#f2f1ed; --pressed:#e9e8e4;
-  --scrim:rgba(31,30,29,.4); --shadow:0 8px 24px #1f1e1d1f,0 2px 6px #1f1e1d14;
-  --left:16px;
-  font:500 14px/20px Inter,system-ui,sans-serif;
-  color:var(--ink);
+  --left: 16px;
+  font: 500 14px/20px var(--blasto-font-body);
+  color: var(--blasto-ink);
 }
-@media (prefers-color-scheme:dark) {
-  :root {
-    --bg:#1f1e1d; --surface:#282725; --ink:#f7f6f2; --muted:#a9a79d; --line:#3a3936;
-    --accent:#f29a75; --soft:#2e2521; --hover:#343331; --pressed:#3d3c3a;
-    --scrim:rgba(0,0,0,.56); --shadow:0 8px 24px #0000007a,0 2px 6px #00000052;
-  }
-  img { box-shadow: 0 0 0 1px rgba(169, 167, 157, 0.70); }
-}
-@media (max-width:767px) { :root { --left:12px } }
-* { box-sizing:border-box }
-body { margin:0 }
+@media (max-width: 767px) { :root { --left: 12px } }
+* { box-sizing: border-box }
+body { margin: 0; background: transparent }
 header {
-  display:flex; height:48px; padding:8px var(--left); background:var(--bg);
-  border-bottom:1px solid var(--line)
+  display: flex; height: 48px; padding: 8px var(--left);
+  background: var(--blasto-topbar-bg);
+  border-bottom: 1px solid var(--blasto-topbar-line);
+  backdrop-filter: blur(14px);
 }
-body > span { position:absolute; right:16px; top:14px; color:var(--muted) }
-button,input { border:0; background:transparent; font:inherit; color:inherit }
-button { cursor:pointer; border-radius:6px }
-button:hover { background:var(--hover) }
-button:active { background:var(--pressed) }
-button:focus-visible,[aria-selected=true] { outline:2px solid var(--accent); outline-offset:-2px }
-.brand,#apps button,.field,footer { display:flex; align-items:center }
+body > span { position: absolute; right: 16px; top: 14px; color: var(--blasto-muted) }
+button, input { border: 0; background: transparent; font: inherit; color: inherit }
+button { cursor: pointer; border-radius: var(--blasto-radius-md) }
+button:hover { background: var(--blasto-surface-hover) }
+button:active { background: var(--blasto-bg-sunken) }
+button:focus-visible, [aria-selected=true] { outline: 2px solid var(--blasto-focus); outline-offset: -2px }
+.brand, #apps button, .field, footer { display: flex; align-items: center }
 .brand {
-  height:32px; max-width:240px; padding:0 10px 0 6px; gap:8px; font-weight:600;
-  border:1px solid transparent; border-radius:9999px; -webkit-app-region:no-drag
+  height: 32px; max-width: 240px; padding: 0 10px 0 6px; gap: 8px; font-weight: 600;
+  border: 1px solid transparent; border-radius: var(--blasto-radius-pill); -webkit-app-region: no-drag
 }
-.brand span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.brand:focus-visible { outline-offset:2px }
-img { width:20px; height:20px; border-radius:21.875% }
-i { width:14px; height:14px; color:var(--muted) }
+.brand span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.brand:focus-visible { outline-offset: 2px }
+img { width: 20px; height: 20px; border-radius: 21.875% }
+:root[data-theme="dark"] img { box-shadow: 0 0 0 1px var(--blasto-line-strong) }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) img { box-shadow: 0 0 0 1px var(--blasto-line-strong) }
+}
+i { width: 14px; height: 14px; color: var(--blasto-muted) }
 .brand i::before {
-  content:''; display:block; margin:2px auto; width:6px; height:6px;
-  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg)
+  content: ''; display: block; margin: 2px auto; width: 6px; height: 6px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg)
 }
-.brand[aria-expanded=true],section [aria-current], [aria-selected=true] { background:var(--soft) }
-.brand[aria-expanded=true] i { color:var(--accent); transform:rotate(180deg) }
-section,dialog {
-  background:var(--surface); color:inherit; border:1px solid var(--line); box-shadow:var(--shadow);
-  max-height:calc(100vh - 72px); overflow:auto
+.brand[aria-expanded=true], section [aria-current], [aria-selected=true] { background: var(--blasto-module-soft) }
+.brand[aria-expanded=true] i { color: var(--blasto-module-accent-text); transform: rotate(180deg) }
+section, dialog {
+  background: var(--blasto-surface-raised); color: inherit;
+  border: 1px solid var(--blasto-card-line); box-shadow: var(--blasto-shadow-overlay);
+  max-height: calc(100vh - 72px); overflow: auto
 }
 section {
-  position:absolute; top:46px; left:var(--left); width:240px; min-width:220px;
-  max-width:280px; border-radius:10px; padding:6px
+  position: absolute; top: 46px; left: var(--left); width: 240px; min-width: 220px;
+  max-width: 280px; border-radius: var(--blasto-radius-card); padding: 6px
 }
-h2 { margin:0; padding:6px 10px 4px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted) }
-#apps { display:grid; gap:2px }
-#apps button { height:40px; gap:10px; padding:0 10px }
-#apps [aria-current] { font-weight:600 }
-b { margin-left:auto; color:var(--accent); font-size:16px }
-footer { border-top:1px solid var(--line); margin-top:6px; padding:8px 10px 2px; color:var(--muted); font-size:12px }
-kbd,.field button { border:1px solid var(--muted); border-radius:4px; padding:1px 5px; margin-left:auto; font:11px monospace }
-dialog { width:480px; max-width:calc(100vw - 32px); margin:max(48px,12vh) auto; border-radius:16px; padding:0 }
-dialog::backdrop { background:var(--scrim) }
-.field { height:48px; padding:0 16px; gap:12px; border-bottom:1px solid var(--line); color:var(--muted) }
-.field i { border:2px solid; border-radius:50%; position:relative }
-.field i::after { content:''; position:absolute; width:6px; border-bottom:2px solid; transform:rotate(45deg); right:-5px; bottom:-3px }
-input { flex:1; font-size:15px; color:var(--ink); outline-color:var(--accent) }
-input::placeholder,p { color:var(--muted) }
-dialog #apps { padding:6px }
-dialog #apps button { height:44px; padding:0 12px; gap:12px }
-p { margin:0; padding:16px; text-align:center }
-@media (prefers-reduced-motion:no-preference) {
-  .brand,.brand i { transition:background-color 120ms ease-out, transform 120ms }
-  section { animation:reveal 120ms cubic-bezier(.2,0,0,1) }
-  dialog { animation:zoom 140ms }
+h2 {
+  margin: 0; padding: 6px 10px 4px; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--blasto-muted); font-family: var(--blasto-font-body)
 }
-@keyframes reveal { from { opacity:0; transform:translateY(-4px) } }
-@keyframes zoom { from { opacity:0; transform:scale(.98) } }
+#apps { display: grid; gap: 2px }
+#apps button { height: 40px; gap: 10px; padding: 0 10px }
+#apps [aria-current] { font-weight: 600 }
+b { margin-left: auto; color: var(--blasto-module-accent-text); font-size: 16px }
+footer {
+  border-top: 1px solid var(--blasto-line); margin-top: 6px; padding: 8px 10px 2px;
+  color: var(--blasto-muted); font-size: 12px
+}
+kbd, .field button {
+  border: 1px solid var(--blasto-line-strong); border-radius: var(--blasto-radius-input);
+  padding: 1px 5px; margin-left: auto; font: 11px var(--blasto-font-mono)
+}
+dialog {
+  width: 480px; max-width: calc(100vw - 32px); margin: max(48px, 12vh) auto;
+  border-radius: var(--blasto-radius-lg); padding: 0
+}
+dialog::backdrop { background: var(--blasto-scrim) }
+.field { height: 48px; padding: 0 16px; gap: 12px; border-bottom: 1px solid var(--blasto-line); color: var(--blasto-muted) }
+.field i { border: 2px solid; border-radius: 50%; position: relative }
+.field i::after { content: ''; position: absolute; width: 6px; border-bottom: 2px solid; transform: rotate(45deg); right: -5px; bottom: -3px }
+input { flex: 1; font-size: 15px; color: var(--blasto-ink); outline-color: var(--blasto-focus) }
+input::placeholder, p { color: var(--blasto-muted) }
+dialog #apps { padding: 6px }
+dialog #apps button { height: 44px; padding: 0 12px; gap: 12px }
+p { margin: 0; padding: 16px; text-align: center }
+@media (prefers-reduced-motion: no-preference) {
+  .brand, .brand i { transition: background-color 120ms ease-out, transform 120ms }
+  section { animation: reveal 120ms cubic-bezier(.2, 0, 0, 1) }
+  dialog { animation: zoom 140ms }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px) } }
+@keyframes zoom { from { opacity: 0; transform: scale(.98) } }

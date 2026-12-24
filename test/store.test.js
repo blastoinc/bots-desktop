@@ -17,6 +17,7 @@ test('versioned migration, bounds, normalization and reset', t => {
   assert.deepEqual(store.read().bounds, windowBounds)
   store.save({ theme: 'dark', language: 'es', recentWorkspaces: ['bad', 'https://a', 'https://a/'] })
   assert.deepEqual(createStore(file).read(), store.read())
+  assert.equal(store.read().theme_preference, 'dark')
   assert.deepEqual(store.read().recentWorkspaces, ['https://a'])
   store.reset()
   assert.deepEqual(store.read(), migrate({}))
@@ -25,6 +26,8 @@ test('versioned migration, bounds, normalization and reset', t => {
   fs.writeFileSync(file, '{')
   assert.equal(createStore(file).read().version, 2)
   assert.equal(migrate({ bounds: {}, theme: 'unknown' }).theme, 'system')
+  assert.equal(migrate({ theme: 'light' }).theme_preference, 'light')
+  assert.equal(migrate({ theme: 'dark', theme_preference: 'system' }).theme, 'system')
 })
 
 test('three consecutive rapid unclean launches enter recovery, clean or stable launch clears count', () => {

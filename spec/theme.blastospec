@@ -1,0 +1,28 @@
+{
+  "service": "bots-desktop",
+  "contract": "theme-preference-v1",
+  "setting": "theme_preference",
+  "values": ["system", "light", "dark"],
+  "default": "system",
+  "themes": {
+    "light": "06-iridescent-horizon",
+    "dark": "03-dusk-atelier"
+  },
+  "resolution": ["theme_preference", "operating system", "light"],
+  "cache": "settings.json theme_preference, migrated from theme",
+  "dom": "data-theme on local shell and switcher documents; system follows prefers-color-scheme",
+  "profile": {
+    "endpoint": "/api/profile/theme",
+    "methods": ["GET", "PUT"],
+    "sourceOfTruth": "Blasto Core theme_preference when the workspace reports synced",
+    "fallback": "Keep the local cache when Core or the workspace profile is unavailable"
+  },
+  "chrome": ["window background", "settings shell", "sign-in completion", "Cross-App Switcher", "find dialog"],
+  "files": [
+    "src/shared/theme.js", "src/main/theme.js", "src/main/store.js", "src/main/session.js", "src/main/index.js",
+    "src/main/auth.js", "src/preload/index.js", "src/renderer/tokens.css", "src/renderer/shell.css",
+    "src/renderer/shell.html", "src/renderer/shell.js", "src/renderer/switcher.css", "src/renderer/switcher.html",
+    "src/shared/locales/en.json", "src/shared/locales/es.json", "docs/WEB_PARITY.md", "spec/service.json",
+    "test/theme.test.js", "test/store.test.js", "test/parity.test.js"
+  ]
+}

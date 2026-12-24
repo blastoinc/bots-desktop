@@ -4,7 +4,7 @@ const { installed } = require('./switcher')
 function mountHeader(electron, win, page, switcher, state) {
   const { WebContentsView, ipcMain, app, shell } = electron
   const url = new URL('switcher.html', shellURL).href
-  const view = new WebContentsView({ webPreferences: preferences('switcher') })
+  const view = new WebContentsView({ webPreferences: preferences('switcher', state().theme) })
   const header = view.webContents
   view.setBackgroundColor('#00000000')
   win.contentView.addChildView(view)

@@ -26,11 +26,21 @@
       "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H", "bridge": "openHelpAssistant"}
     },
     "features": ["DMs", "handoffs", "voice_ws", "operations", "planning", "learned context", "browser handoff", "passkeys", "email verification", "password reset"],
-    "webEndpoints": ["/api/entitlements", "/api/app-switcher", "/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/remote-sessions", "/api/browser/sessions", "/api/secrets", "/api/connectors/1password", "/api/setup", "/api/login", "/api/logout", "/auth/github", "/api/auth/sso/login", "/api/auth/sso/callback", "/api/attachments", "/api/attachments/policy", "/api/attachments/{id}", "/api/threads/{id}/context"],
+    "webEndpoints": ["/api/entitlements", "/api/app-switcher", "/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/remote-sessions", "/api/browser/sessions", "/api/secrets", "/api/connectors/1password", "/api/setup", "/api/login", "/api/logout", "/auth/github", "/api/auth/sso/login", "/api/auth/sso/callback", "/api/profile/theme", "/api/attachments", "/api/attachments/policy", "/api/attachments/{id}", "/api/threads/{id}/context"],
     "partition": "persist:blasto-bots",
     "streams": ["ws", "wss", "text/event-stream"],
     "language": ["Accept-Language", "onLocaleChanged", "blasto:locale-change"],
     "theme": ["system", "light", "dark", "onThemeChanged"],
+    "themePreference": {
+      "setting": "theme_preference",
+      "values": ["system", "light", "dark"],
+      "default": "system",
+      "light": "06-iridescent-horizon",
+      "dark": "03-dusk-atelier",
+      "cache": "settings.json",
+      "profile": "/api/profile/theme",
+      "resolution": ["theme_preference", "operating system", "light"]
+    },
     "oauthSSO": {"callbacks": ["blasto-bots://auth/callback", "http://127.0.0.1:{port}/auth/callback"], "port": 0, "timeoutSeconds": 180, "loopbackStateRequired": true},
     "coreSSO": {
       "discovery": {"status": ["/api/auth/status", "/api/auth/session"], "enabledField": "sso_enabled", "loginUrl": "/api/auth/sso/login", "openid": "/.well-known/openid-configuration", "issuer": "The exact HTTPS origin that the login URL redirects to, or coreOrigin"},

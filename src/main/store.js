@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const { workspace, workspaceOrigin } = require('./security')
+const { choose: themePreference } = require('../shared/theme')
 const defaults = 'https://bots.blasto.dev'
 const clientId = 'bots-desktop'
 const choose = (value, options) => options.includes(value) ? value : options[0]
@@ -20,7 +21,8 @@ function migrate(raw) {
     ssoClientId: typeof data.ssoClientId === 'string' && /^[A-Za-z0-9][\w.-]{0,99}$/.test(data.ssoClientId)
       ? data.ssoClientId : clientId,
     language: choose(data.language, ['auto', 'en', 'es']),
-    theme: choose(data.theme, ['system', 'light', 'dark']),
+    theme: themePreference(data.theme_preference ?? data.theme),
+    theme_preference: themePreference(data.theme_preference ?? data.theme),
     recentWorkspaces: [...new Set(recent.map(workspaceOrigin).filter(Boolean))].slice(0, 6),
     bounds: valid ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null,
     started: Number.isSafeInteger(data.started) ? data.started : null,
@@ -43,7 +45,15 @@ function createStore(file) {
   }
   let state = migrate(raw)
   function save(patch, reset = false) {
-    const next = migrate(reset ? {} : { ...state, ...patch })
+    const incoming = reset ? {} : { ...state, ...patch }
+    // Keep the additive theme alias aligned when only one field is patched.
+    if (patch && Object.hasOwn(patch, 'theme') && !Object.hasOwn(patch, 'theme_preference')) {
+      incoming.theme_preference = patch.theme
+    }
+    if (patch && Object.hasOwn(patch, 'theme_preference') && !Object.hasOwn(patch, 'theme')) {
+      incoming.theme = patch.theme_preference
+    }
+    const next = migrate(incoming)
     fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600, flush: true })
     fs.renameSync(file + '.tmp', file)
     state = next

@@ -22,7 +22,7 @@ Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-sign
 | Help Assistant | Cmd/Ctrl + Shift + H |
 | Quit | Cmd/Ctrl + Q |
 
-Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. A dash means a count is unavailable. English and Spanish follow system preferences unless explicitly selected.
+Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. A dash means a count is unavailable. English and Spanish follow system preferences unless explicitly selected. Appearance follows `theme_preference`: System, Light or Dark.
 
 ## Workspace integration
 

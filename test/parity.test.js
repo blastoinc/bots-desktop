@@ -35,7 +35,12 @@ test('streams share workspace authority and theme includes effective OS choice',
     assert.ok(workspaceRequest(scheme + '://bots.blasto.dev/events', origin))
     assert.ok(!workspaceRequest(scheme + '://bots.blasto.dev:444/events', origin))
   }
-  assert.deepEqual(themePayload({ themeSource: 'system', shouldUseDarkColors: true }), { source: 'system', dark: true })
+  assert.deepEqual(themePayload({ themeSource: 'system', shouldUseDarkColors: true }), {
+    source: 'system', dark: true, theme_preference: 'system', resolved: 'dark'
+  })
+  assert.deepEqual(themePayload({ themeSource: 'light', shouldUseDarkColors: false }, 'light'), {
+    source: 'light', dark: false, theme_preference: 'light', resolved: 'light'
+  })
 })
 
 test('strict single-use protocol responses', async () => {

@@ -17,7 +17,23 @@ function parseAuthCallback(value, base = callback) {
   return fields
 }
 
-function startLoopbackAuth({ state, language, complete, timeout = timeoutMs }) {
+function completionPage(lang, message, theme = {}) {
+  const dark = theme.resolved === 'dark' || (theme.theme_preference !== 'light' && theme.dark)
+  const surface = dark ? '#1E1D24' : '#FFFFFF'
+  const ink = dark ? '#F6F5FA' : '#161529'
+  const muted = dark ? '#A4A1B5' : '#5B587A'
+  const line = dark ? '#302E3D' : '#E3E0F2'
+  const canvas = dark
+    ? 'radial-gradient(circle at 18% 12%, rgba(255, 120, 90, 0.12), transparent 34%), #141318'
+    : 'linear-gradient(135deg, rgba(249, 115, 82, 0.08) 0%, rgba(139, 92, 246, 0.09) 48%, rgba(56, 189, 248, 0.10) 100%), #F8F7FC'
+  return '<!doctype html><html lang="' + lang + '" data-theme="' + (dark ? 'dark' : 'light') + '"><head><meta charset="utf-8"><title>' +
+    message + '</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:' + canvas +
+    ';color:' + ink + ';font:15px/1.5 Geist,Inter,system-ui,sans-serif}main{width:min(100% - 32px,420px);padding:28px;background:' +
+    surface + ';border:1px solid ' + line + ';border-radius:20px}p{margin:0;color:' + muted + '}</style></head><body><main><p>' +
+    message + '</p></main></body></html>'
+}
+
+function startLoopbackAuth({ state, language, complete, timeout = timeoutMs, theme = () => ({}) }) {
   return new Promise((resolve, reject) => {
     let redirectUri, timer, closed = false
     function close() {
@@ -35,10 +51,10 @@ function startLoopbackAuth({ state, language, complete, timeout = timeoutMs }) {
       const message = translate(lang, valid ? 'authDone' : 'authInvalid')
       res.writeHead(valid ? 200 : 400, {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'none'", 'Referrer-Policy': 'no-referrer', Connection: 'close'
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer', Connection: 'close'
       })
       if (valid) res.once('finish', () => server.closeAllConnections())
-      res.end('<!doctype html><html lang="' + lang + '"><title>' + message + '</title><p>' + message + '</p></html>')
+      res.end(completionPage(lang, message, theme()))
       if (valid) {
         closed = true
         clearTimeout(timer)
@@ -56,7 +72,7 @@ function startLoopbackAuth({ state, language, complete, timeout = timeoutMs }) {
 }
 
 // Bind each single-use response to the document that initiated sign-in.
-function authManager(language, launch, focus) {
+function authManager(language, launch, focus, theme = () => ({})) {
   let active
   function cancel() {
     active?.close()
@@ -82,7 +98,7 @@ function authManager(language, launch, focus) {
     }
     try {
       const listener = method === 'loopback'
-        ? await startLoopbackAuth({ state, language, complete: flow.complete })
+        ? await startLoopbackAuth({ state, language, complete: flow.complete, theme })
         : { redirectUri: callback, close() {} }
       if (active !== flow) { listener.close(); return false }
       timer = setTimeout(cancel, timeoutMs)

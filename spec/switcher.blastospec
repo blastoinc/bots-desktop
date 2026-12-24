@@ -1,0 +1,19 @@
+{
+  "service": "bots-desktop",
+  "contract": "app-switcher-v1",
+  "current_app": "bots",
+  "endpoints": ["/api/entitlements", "/api/app-switcher", "/api/entitlements/sync", "/api/auth/sso/logout", "/auth/github/callback"],
+  "payload": {"api_version": "1", "switcher": ["current_app", "revision", "entitled_apps"]},
+  "row": ["id", "name", "icon_key", "web_url", "uri_scheme", "sso_handoff"],
+  "cache": "Active workspace and login session in memory. Refresh at boot, authentication, revision increase and focus after 60 seconds. Clear on logout, account changes and HTTP 402 LICENSE_SUSPENDED.",
+  "navigation": "Probe registered handlers in main, then use validated HTTPS browser fallback. Allow loopback HTTP only in local mode. Receive blasto-bots://open?origin=<encoded-origin> without credentials.",
+  "ui": "Static brand for zero or one app. Otherwise preserve server order in the 48px header, 240px menu and searchable 480px Cmd/Ctrl + K dialog.",
+  "files": [
+    "src/main/index.js", "src/main/header.js", "src/main/switcher.js", "src/main/deep-links.js",
+    "src/main/api.js", "src/main/session.js", "src/main/tray.js", "src/main/security.js", "src/main/store.js", "src/preload/index.js",
+    "src/renderer/switcher.html", "src/renderer/switcher.css", "src/renderer/switcher.js",
+    "src/shared/locales/en.json", "src/shared/locales/es.json", "scripts/verify-compiled.js",
+    "assets/command-center.svg", "assets/core.svg", "assets/vibe.svg", "assets/pulse.svg", "assets/bots.svg", "assets/admin.svg",
+    "test/switcher.test.js", "docs/WEB_PARITY.md", "spec/service.json", "spec/i18n.json"
+  ]
+}

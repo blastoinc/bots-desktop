@@ -1,5 +1,5 @@
 const fs = require('node:fs')
-const { workspace } = require('./security')
+const { workspace, workspaceOrigin } = require('./security')
 const defaults = 'https://bots.blasto.dev'
 const clientId = 'bots-desktop'
 const choose = (value, options) => options.includes(value) ? value : options[0]
@@ -7,7 +7,7 @@ const choose = (value, options) => options.includes(value) ? value : options[0]
 function migrate(raw) {
   const data = raw && typeof raw === 'object' ? raw : {}
   if (data.version > 2) throw new Error('Unsupported settings version')
-  const url = workspace(data.workspaceUrl ?? data.serverUrl)
+  const url = workspaceOrigin(data.workspaceUrl ?? data.serverUrl)
   const recent = Array.isArray(data.recentWorkspaces) ? data.recentWorkspaces : []
   const bounds = data.bounds ?? data.windowBounds
   const valid = bounds && ['width', 'height', 'x', 'y'].every(k =>
@@ -21,7 +21,7 @@ function migrate(raw) {
       ? data.ssoClientId : clientId,
     language: choose(data.language, ['auto', 'en', 'es']),
     theme: choose(data.theme, ['system', 'light', 'dark']),
-    recentWorkspaces: [...new Set(recent.map(workspace).filter(Boolean))].slice(0, 6),
+    recentWorkspaces: [...new Set(recent.map(workspaceOrigin).filter(Boolean))].slice(0, 6),
     bounds: valid ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null,
     started: Number.isSafeInteger(data.started) ? data.started : null,
     crashes: Number.isInteger(data.crashes) && data.crashes > 0 ? data.crashes : 0

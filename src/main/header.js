@@ -1,0 +1,66 @@
+const { preferences, shellURL } = require('./security')
+const { installed } = require('./switcher')
+
+function mountHeader(electron, win, page, switcher, state) {
+  const { WebContentsView, ipcMain, app, shell } = electron
+  const url = new URL('switcher.html', shellURL).href
+  const view = new WebContentsView({ webPreferences: preferences('switcher') })
+  const header = view.webContents
+  view.setBackgroundColor('#00000000')
+  win.contentView.addChildView(view)
+  let expanded = false
+  function layout() {
+    const [width, height] = win.getContentSize()
+    page.setBounds({ x: 0, y: 48, width, height: Math.max(0, height - 48) })
+    view.setBounds({ x: 0, y: 0, width, height: expanded ? height : 48 })
+  }
+  function rows(active = state().active) {
+    return active ? switcher.rows() : []
+  }
+  function update() {
+    if (header.isDestroyed() || header.getURL() !== url) return
+    const { language, strings, active } = state()
+    const apps = rows(active).map(({ id, name }) => ({ id, name }))
+    if (apps.length <= 1) {
+      expanded = false
+      layout()
+    }
+    header.send('desktop:switcher', { apps, language, strings, mac: process.platform === 'darwin' })
+  }
+  ipcMain.handle('desktop:switch', (event, data) => {
+    if (event.sender !== header || !event.senderFrame || event.senderFrame !== header.mainFrame ||
+        event.senderFrame.url !== url) return false
+    if (typeof data === 'boolean') {
+      expanded = data && rows().length > 1
+      layout()
+      if (expanded) header.focus()
+      return expanded
+    }
+    if (rows().length <= 1 || typeof data?.id !== 'string') return false
+    return switcher.launch(data.id, scheme => installed(app, scheme), target => shell.openExternal(target), data.browser === true)
+  })
+  function shortcut(event, input) {
+    if (input.type !== 'keyDown' || input.key.toLowerCase() !== 'k' || !(input.control || input.meta) ||
+        input.alt || input.shift || rows().length <= 1) return
+    event.preventDefault()
+    header.send('desktop:jump')
+  }
+  page.webContents.on('before-input-event', shortcut)
+  header.on('before-input-event', shortcut)
+  header.setWindowOpenHandler(() => ({ action: 'deny' }))
+  header.on('will-navigate', event => event.preventDefault())
+  header.on('did-finish-load', () => {
+    expanded = false
+    layout()
+    update()
+  })
+  win.on('resize', layout)
+  win.once('closed', () => {
+    header.close()
+    page.webContents.close()
+  })
+  layout()
+  header.loadURL(url)
+  return update
+}
+module.exports = { mountHeader }

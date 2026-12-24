@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-menu",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Application menu, language radios, workspace jumps, Core sign-in items and the native context menu.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep shortcut and destination meanings."]
+  },
+  "invariants": [
+    { "id": "jumps", "rule": "CmdOrCtrl+1 through 7 open bots, rooms, approvals, remote, connectors, web settings and home.", "severity": "must" },
+    { "id": "prefs", "rule": "CmdOrCtrl+, opens local preferences. Language radios are auto, en and es.", "severity": "must" },
+    { "id": "sso-items", "rule": "Show Core sign-in and sign-out only when Core is enabled for the workspace.", "severity": "must" },
+    { "id": "help", "rule": "Help contains Documentation with F1 and Help Assistant with CmdOrCtrl+Shift+H.", "severity": "must" },
+    { "id": "context", "rule": "Context menu offers spelling suggestions, editing, paste and match style, copy link and spellcheck roles.", "severity": "must" },
+    { "id": "find", "rule": "CmdOrCtrl+F opens find in page. CmdOrCtrl+[ and ] go back and forward.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

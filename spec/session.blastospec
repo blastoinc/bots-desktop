@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-session",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Shared workspace session partition, language and theme headers, and Core bearer tokens limited to the workspace origin.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep partition, Accept-Language and theme payload meanings."]
+  },
+  "invariants": [
+    { "id": "partition", "rule": "All workspace windows share persist:blasto-bots.", "severity": "must" },
+    { "id": "accept-language", "rule": "Replace Accept-Language on workspace requests with en-US,en;q=0.9 or es-ES,es;q=0.9.", "severity": "must" },
+    { "id": "streams", "rule": "Allow HTTPS event streams as subresources. Allow WebSockets only when the host matches the workspace authority.", "severity": "must" },
+    { "id": "token-origin", "rule": "Attach the Core access token only to workspace requests from a workspace frame, and strip it if a redirect would send it elsewhere.", "severity": "must" },
+    { "id": "theme", "rule": "Theme subscribers receive { source, dark } through onThemeChanged or blasto:theme-change.", "severity": "must" },
+    { "id": "microphone", "rule": "Grant audio capture only after the user allows it for the current workspace main frame.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

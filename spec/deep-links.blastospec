@@ -1,0 +1,24 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-links",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Parse and dispatch blasto-bots:// links for workspace views, records, help, settings and OAuth callbacks.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep existing route meanings and the ID pattern."]
+  },
+  "invariants": [
+    { "id": "protocol", "rule": "Register blasto-bots as the packaged protocol. Parse links case-insensitively.", "severity": "must" },
+    { "id": "ids", "rule": "Record IDs match ^[A-Za-z0-9_-]{1,128}$. bot, room and approval map to /bots, /rooms and /approvals. remote opens a session window.", "severity": "must" },
+    { "id": "views", "rule": "Accept home, bots, rooms, approvals, remote, connectors, workspace/settings, settings, help/docs, help/assistant and auth/callback.", "severity": "must" },
+    { "id": "reject", "rule": "Reject extra path segments, queries on record links, encoded slashes and IDs longer than 128 characters.", "severity": "must" },
+    { "id": "pending", "rule": "Hold a link until the workspace is configured and recovery is off, except settings and auth callbacks.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

@@ -1,6 +1,6 @@
 # Blasto Bots Desktop contributor guide
 
-Read spec/service.json and spec/i18n.json before changing behavior. Preserve Blasto v5 additive compatibility with blastoinc/bots. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
+Read spec/service.json, spec/i18n.json and the spec/*.blastospec files before changing behavior. Preserve Blasto v5 additive compatibility with blastoinc/bots. Use Blasto, Blasto Inc, blastoinc and blasto.dev consistently.
 
 - Use CommonJS JavaScript, Node 22 and sandboxed Electron. Keep context isolation, web security and spellcheck enabled and Node integration disabled in every window.
 - Validate top-level IPC senders and IDs. Restrict settings to the exact bundled shell and workspace navigation to its HTTPS origin. Keep the preload bridge narrow. Approval actions only open review.

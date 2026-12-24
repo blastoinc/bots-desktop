@@ -1,0 +1,29 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-i18n",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "English and Spanish catalogs for Blasto Bots Desktop, with identical keys, Intl dates, and live locale sync to the workspace.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Keep English and Spanish keys and placeholders identical.",
+      "Keep translations nonempty.",
+      "Preserve spec/i18n.json as the JSON language contract used by tests."
+    ]
+  },
+  "invariants": [
+    { "id": "key-parity", "rule": "English and Spanish catalogs share the same keys and {{name}} placeholders, with no empty translations.", "severity": "must" },
+    { "id": "spanish-usted", "rule": "Use plain, neutral Latin American Spanish with formal usted. Reserve em dashes for missing values.", "severity": "must" },
+    { "id": "intl-dates", "rule": "Format dates and times with Intl.DateTimeFormat through src/shared/i18n.js using en-US or es-ES, medium date and short time.", "severity": "must" },
+    { "id": "negotiate", "rule": "Resolve a saved preference, then app.getPreferredSystemLanguages(), then app.getLocale(), then English.", "severity": "must" },
+    { "id": "workspace-sync", "rule": "Send Accept-Language en-US,en;q=0.9 or es-ES,es;q=0.9. Notify the workspace through onLocaleChanged and blasto:locale-change without reloading.", "severity": "must" },
+    { "id": "help-keys", "rule": "Help menu keys are help, documentation and helpAssistant.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

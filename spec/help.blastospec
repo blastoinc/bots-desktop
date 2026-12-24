@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-help",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Open frozen Documentation and the Blasto Core-powered Help Assistant inside the configured workspace.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep #help/docs and #help/assistant destinations."]
+  },
+  "invariants": [
+    { "id": "hashes", "rule": "Documentation uses #help/docs. Help Assistant uses #help/assistant.", "severity": "must" },
+    { "id": "preserve-path", "rule": "When the current page is on the workspace origin, replace only the hash. Otherwise open the configured origin at / with that hash.", "severity": "must" },
+    { "id": "aligned", "rule": "Help menu, F1, CmdOrCtrl+Shift+H, deep links and the workspace bridge open the same destinations.", "severity": "must" },
+    { "id": "no-external-docs", "rule": "Do not open external documentation sites from desktop sources.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

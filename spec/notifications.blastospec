@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-notify",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Native approval notifications that only open the workspace review page.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep review-only approval actions."]
+  },
+  "invariants": [
+    { "id": "valid-id", "rule": "Accept only an approval ID matching ^[A-Za-z0-9_-]{1,128}$.", "severity": "must" },
+    { "id": "review-only", "rule": "Click or Review opens /approvals/{id}. Desktop never approves or denies.", "severity": "must" },
+    { "id": "once", "rule": "Open review at most once per notification.", "severity": "must" },
+    { "id": "unsupported", "rule": "Return false when notifications are unsupported.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

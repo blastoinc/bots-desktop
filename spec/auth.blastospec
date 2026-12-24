@@ -1,0 +1,36 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-auth",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Browser OAuth for workspaces without Blasto Core, using loopback or the blasto-bots protocol callback.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep loopback and protocol callback meanings."]
+  },
+  "invariants": [
+    { "id": "methods", "rule": "Accept only loopback or protocol sign-in methods, one flow at a time.", "severity": "must" },
+    { "id": "loopback", "rule": "Listen on 127.0.0.1 with an ephemeral port at /auth/callback. Require the original state. Serve a localized page with no credentials.", "severity": "must" },
+    { "id": "protocol", "rule": "Accept blasto-bots://auth/callback with a token, or a code plus state. Reject fragments, duplicates and mixed token and code.", "severity": "must" },
+    { "id": "timeout", "rule": "Expire each flow after 180 seconds, on document navigation, or on quit.", "severity": "must" },
+    { "id": "bind-frame", "rule": "Deliver the callback only to the initiating top-level frame on the same origin.", "severity": "must" },
+    { "id": "github-path", "rule": "Open /auth/github on the workspace origin with redirect_uri and state. Do not change this path for workspaces without Core.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "bots",
+      "interface": "bots.chat.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/auth/github" }
+      ],
+      "fallback_behavior": "Used only when the workspace does not enable Blasto Core sign-in."
+    }
+  ]
+}

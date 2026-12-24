@@ -1,0 +1,24 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-shell",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Local welcome, settings, offline and recovery pages for choosing a workspace, language and appearance.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep shell page meanings."]
+  },
+  "invariants": [
+    { "id": "csp", "rule": "The shell uses a strict content security policy with self scripts and styles only.", "severity": "must" },
+    { "id": "copy", "rule": "All visible shell copy comes from the locale catalogs through data-text.", "severity": "must" },
+    { "id": "connect", "rule": "Connect requires a valid HTTPS origin. Check connection is optional and reports localized success or failure.", "severity": "must" },
+    { "id": "recovery-ui", "rule": "Recovery shows a reset control and a warning. Offline offers retry.", "severity": "must" },
+    { "id": "stale-check", "rule": "Ignore a connection check result after the URL or form revision changes.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

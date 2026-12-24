@@ -1,0 +1,24 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-packaging",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Compiled-only Electron packages, optional signing, and release identity for Blasto Bots Desktop.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep app ID dev.blasto.bots.desktop and compiled-only contents."]
+  },
+  "invariants": [
+    { "id": "identity", "rule": "Product name is Blasto Bots Desktop. App ID is dev.blasto.bots.desktop. Protocol is blasto-bots.", "severity": "must" },
+    { "id": "compiled", "rule": "Ship minified dist-app/, assets/, LICENSE and package.json. Exclude src, tests, specs, scripts, source maps and node_modules.", "severity": "must" },
+    { "id": "targets", "rule": "Build macOS arm64 and x64 DMG and ZIP, Windows x64 NSIS, and Linux x64 AppImage and deb.", "severity": "must" },
+    { "id": "signing-optional", "rule": "Signing is off by default. When it is on, missing or malformed credentials fail the build. Never substitute unsigned packages.", "severity": "must" },
+    { "id": "hardened", "rule": "macOS uses the hardened runtime. Keep the application ID stable so installed clients can find updates.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

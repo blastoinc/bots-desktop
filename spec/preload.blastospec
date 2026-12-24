@@ -1,0 +1,25 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-preload",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Narrow preload bridge for locale, theme, OAuth, approvals, remote sessions, help and local settings.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep existing bridge method meanings. Add methods only additively."]
+  },
+  "invariants": [
+    { "id": "main-frame", "rule": "Expose the bridge only on the main frame.", "severity": "must" },
+    { "id": "https-help", "rule": "Expose openHelpDocs and openHelpAssistant only on HTTPS pages, and ignore extra arguments.", "severity": "must" },
+    { "id": "file-settings", "rule": "Expose settings, preferences, check, connect and reset only on the local file shell.", "severity": "must" },
+    { "id": "workspace-methods", "rule": "notifyApproval, popOut and focusRemote take a string ID and return a boolean promise. Approval still only opens review.", "severity": "must" },
+    { "id": "subscribe", "rule": "onLocaleChanged, onThemeChanged and onAuthCallback return an unsubscribe function.", "severity": "must" },
+    { "id": "find-ui", "rule": "Find in page is a local dialog. Changing locale closes it.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

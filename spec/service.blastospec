@@ -1,0 +1,147 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Native Electron client for Blasto Bots. Hosts a trusted HTTPS workspace on macOS, Windows and Linux, with tray, deep links, downloads, Core sign-in and compiled-only packages.",
+  "runtime": ["electron", "node", "commonjs"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": [
+      "Ignore unknown fields and capabilities from Blasto Bots.",
+      "Keep existing v1 meanings for desktop capabilities and deep links.",
+      "Treat absent workspace state as unknown.",
+      "Keep attachment and context contracts additive with blastoinc/bots and blastoinc/bots-mobile.",
+      "Preserve spec/service.json and spec/i18n.json as the existing JSON contracts used by tests."
+    ]
+  },
+  "architecture": {
+    "boundaries": [
+      "Desktop hosts the configured HTTPS workspace and never owns upload rules, file processing or context budgeting.",
+      "Blasto Bots owns the web UI, APIs, authentication for workspaces without Core, and attachment policy.",
+      "Blasto Core owns shared sign-in when the workspace enables SSO.",
+      "Only the bundled local shell can change preferences.",
+      "The preload bridge stays narrow and exposes window.blastoDesktop only on the main frame."
+    ],
+    "storage": {
+      "durable_backends": ["settings.json", "core-session"],
+      "blob_backends": ["persist:blasto-bots"],
+      "worker_local_rules": [
+        "Keep settings in Electron user data with version 2 migrations.",
+        "Keep Core tokens in the main process, encrypted at rest when OS encryption is available.",
+        "Share workspace cookies in the persist:blasto-bots partition."
+      ]
+    },
+    "auth": {
+      "mechanisms": ["session", "bearer", "pkce"],
+      "rbac_scopes": ["workspace"],
+      "mfa_methods": ["passkey"],
+      "invariants": [
+        "Trust only the exact Core HTTPS origin found through the workspace or set as coreOrigin.",
+        "Send Core tokens only to the workspace origin.",
+        "Leave password, token and /auth/github sign-in unchanged for workspaces without Core."
+      ]
+    },
+    "client_parity": {
+      "counterpart_repo": "blastoinc/bots",
+      "rules": [
+        "Keep menu, bridge and deep-link destinations aligned with the workspace.",
+        "Keep Documentation at #help/docs and the Help Assistant at #help/assistant inside the configured workspace.",
+        "Sync attachment and context contracts with blastoinc/bots and blastoinc/bots-mobile."
+      ]
+    }
+  },
+  "invariants": [
+    { "id": "https-workspace-only", "rule": "Accept only a credential-free HTTPS workspace origin.", "severity": "must" },
+    { "id": "sandbox-all-windows", "rule": "Sandbox every window with context isolation, web security and spellcheck on, and Node integration off.", "severity": "must" },
+    { "id": "approval-review-only", "rule": "Approval actions only open review. Only the workspace can decide.", "severity": "must" },
+    { "id": "local-shell-preferences", "rule": "Only the exact bundled shell can change preferences.", "severity": "must" },
+    { "id": "core-pages-main-window", "rule": "Only the main window can open Blasto Core, and only its sign-in and sign-out pages.", "severity": "must" },
+    { "id": "core-tokens-private", "rule": "Core tokens never reach web pages, logs or other origins.", "severity": "must" },
+    { "id": "dropped-files-no-navigate", "rule": "Dropped files never navigate a window or open a download automatically.", "severity": "must" },
+    { "id": "downloads-prompt", "rule": "Downloads prompt for a destination and never open automatically.", "severity": "must" },
+    { "id": "compiled-only", "rule": "Packages contain minified dist-app/, assets/, LICENSE and package.json, never raw source, source maps, tests, specs, scripts or node_modules.", "severity": "must" },
+    { "id": "update-consent", "rule": "Updates require explicit consent, never download automatically, and never downgrade or install a prerelease.", "severity": "must" },
+    { "id": "safe-mode", "rule": "Three unclean launches within 30 seconds of each start enter recovery. Recovery disables auto-connect and updates.", "severity": "must" },
+    { "id": "single-instance", "rule": "A second launch focuses the existing instance and may dispatch a deep link.", "severity": "must" }
+  ],
+  "provides": [
+    {
+      "id": "desktop.shell.v1",
+      "api_version": "v1",
+      "capabilities": [
+        "desktop.tray.v1",
+        "desktop.approvals.v1",
+        "desktop.remote.v1",
+        "desktop.workspaces.v1",
+        "desktop.deepLinks.v1",
+        "desktop.updates.v1",
+        "desktop.locale.v1",
+        "desktop.theme.v1",
+        "desktop.oauth.v1",
+        "desktop.sso.v1",
+        "desktop.downloads.v1",
+        "desktop.contextMenu.v1"
+      ],
+      "envelope": {
+        "success_fields": ["ok"],
+        "error_fields": ["ok"],
+        "content_type": "application/json"
+      },
+      "compatibility": { "additive_only": true, "defaults_for_missing_fields": true },
+      "endpoints": [
+        { "method": "GET", "path": "/desktop/shell", "auth": "none", "notes": "Local welcome, settings and recovery shell. Not a network API." },
+        { "method": "GET", "path": "/desktop/bridge", "auth": "none", "notes": "window.blastoDesktop methods for the workspace and local shell." }
+      ]
+    }
+  ],
+  "consumes": [
+    {
+      "service": "bots",
+      "interface": "bots.chat.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/capabilities", "required_response_fields": ["capabilities"] },
+        { "method": "GET", "path": "/api/health", "required_response_fields": ["ok"] },
+        { "method": "GET", "path": "/api/state" },
+        { "method": "GET", "path": "/api/auth/status" },
+        { "method": "GET", "path": "/api/auth/session", "required_response_fields": ["sso_enabled", "sso_login_url"] },
+        { "method": "GET", "path": "/api/auth/sso/login" },
+        { "method": "GET", "path": "/api/auth/sso/callback" },
+        { "method": "POST", "path": "/api/logout" },
+        { "method": "GET", "path": "/api/attachments/policy" },
+        { "method": "POST", "path": "/api/attachments" },
+        { "method": "GET", "path": "/api/attachments/{id}" },
+        { "method": "GET", "path": "/api/threads/{id}/context", "required_response_fields": ["context_usage"] },
+        { "method": "POST", "path": "/api/setup" },
+        { "method": "POST", "path": "/api/login" },
+        { "method": "GET", "path": "/api/rooms" },
+        { "method": "GET", "path": "/api/bots" },
+        { "method": "GET", "path": "/api/bots/{id}/icon" },
+        { "method": "POST", "path": "/api/icons/generate" },
+        { "method": "GET", "path": "/api/remote-sessions" },
+        { "method": "POST", "path": "/api/browser/sessions" },
+        { "method": "GET", "path": "/api/secrets" },
+        { "method": "GET", "path": "/api/connectors/1password" },
+        { "method": "GET", "path": "/auth/github" }
+      ],
+      "fallback_behavior": "Treat a failed probe as offline. Ignore unknown capabilities. Leave upload rules and context budgeting to the Bots server."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/authorize" },
+        { "method": "GET", "path": "/logout" },
+        { "method": "POST", "path": "/token" }
+      ],
+      "fallback_behavior": "When Core is absent or the desktop client is unregistered, sign in inside the main window. Password, token and /auth/github remain available for workspaces without Core."
+    }
+  ]
+}

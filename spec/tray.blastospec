@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-tray",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Tray icon, workspace status, active bot and pending approval counts, and the same jumps as the View menu.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep tray status and jump meanings."]
+  },
+  "invariants": [
+    { "id": "close-hides", "rule": "Closing the main window hides it and keeps the app in the tray unless the user quits.", "severity": "must" },
+    { "id": "refresh", "rule": "Refresh tray status once a minute while a workspace is connected and recovery is off.", "severity": "must" },
+    { "id": "unknown-count", "rule": "Show a dash when an active or pending count is unavailable.", "severity": "must" },
+    { "id": "click-focus", "rule": "Clicking the tray focuses the main window.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

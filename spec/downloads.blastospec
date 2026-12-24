@@ -1,0 +1,36 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-downloads",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Native save dialogs, filename sanitizing, progress notices and reveal-on-click for workspace downloads.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep download consent and sanitizing rules."]
+  },
+  "invariants": [
+    { "id": "workspace-only", "rule": "Allow downloads only from a trusted workspace webContents.", "severity": "must" },
+    { "id": "sanitize", "rule": "Strip paths, control characters and bidi marks. Trim dots and spaces. Cap names at 60 characters while keeping a short extension. Prefix Windows reserved names.", "severity": "must" },
+    { "id": "prompt", "rule": "Always prompt for a destination. Default to the Downloads folder. Never open or run the file automatically.", "severity": "must" },
+    { "id": "progress", "rule": "Show progress at most every 15 seconds. Completion notifies and click reveals the file. Cancellation closes the notice. Failure reports interruption.", "severity": "must" },
+    { "id": "server-policy", "rule": "Leave attachment validation to GET /api/attachments/policy on the Bots server.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "bots",
+      "interface": "bots.chat.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/attachments/{id}" },
+        { "method": "GET", "path": "/api/attachments/policy" }
+      ],
+      "fallback_behavior": "The workspace web client owns upload and download requests. Desktop only hosts the save dialog."
+    }
+  ]
+}

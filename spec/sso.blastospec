@@ -1,0 +1,54 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-sso",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Shared Blasto Core sign-in for the desktop client using the system browser, PKCE S256 and encrypted tokens in the main process.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep Core discovery, PKCE and token handling additive."]
+  },
+  "invariants": [
+    { "id": "discover-core", "rule": "Treat a workspace as Core-enabled only when /api/auth/status or /api/auth/session returns sso_enabled true and sso_login_url /api/auth/sso/login.", "severity": "must" },
+    { "id": "issuer-https", "rule": "Use coreOrigin when set. Otherwise take the HTTPS origin of the login redirect and require /authorize.", "severity": "must" },
+    { "id": "openid", "rule": "Require matching issuer, S256 when listed, and HTTPS authorization and token endpoints on that origin.", "severity": "must" },
+    { "id": "pkce-browser", "rule": "Sign in with the system browser, authorization code, PKCE S256, scope openid profile email offline_access, and client bots-desktop unless ssoClientId is set.", "severity": "must" },
+    { "id": "tokens-main", "rule": "Keep tokens in the main process. Encrypt them with OS safeStorage when available. Send the access token only to the workspace origin.", "severity": "must" },
+    { "id": "refresh-once", "rule": "Refresh tokens are single use. Concurrent requests share one renewal. Refresh 30 seconds before expiry.", "severity": "must" },
+    { "id": "sign-out-core", "rule": "Sign-out ends the Core session at end_session_endpoint with id_token_hint and also posts /api/logout.", "severity": "must" },
+    { "id": "fallback-window", "rule": "If Core does not redirect back to the desktop client or the browser cannot open, sign in inside the main window.", "severity": "must" },
+    { "id": "without-core", "rule": "Workspaces without Core keep password, token and /auth/github sign-in unchanged.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "bots",
+      "interface": "bots.chat.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/auth/status" },
+        { "method": "GET", "path": "/api/auth/session", "required_response_fields": ["sso_enabled", "sso_login_url"] },
+        { "method": "GET", "path": "/api/auth/sso/login" },
+        { "method": "POST", "path": "/api/logout" }
+      ],
+      "fallback_behavior": "If status is unavailable, try /api/auth/session. If Core is not enabled, keep the workspace sign-in flow."
+    },
+    {
+      "service": "core",
+      "interface": "core.sso.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/authorize" },
+        { "method": "POST", "path": "/token" },
+        { "method": "GET", "path": "/logout" }
+      ],
+      "fallback_behavior": "Open Core sign-in in the main window when the system browser flow cannot complete."
+    }
+  ]
+}

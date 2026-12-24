@@ -1,0 +1,37 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-api",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Probe a Blasto Bots workspace for capabilities, health and tray counts without treating missing fields as failure.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Ignore unknown capabilities. Treat absent counts as unknown."]
+  },
+  "invariants": [
+    { "id": "https-only", "rule": "Probe only a validated HTTPS workspace origin.", "severity": "must" },
+    { "id": "three-gets", "rule": "GET /api/capabilities, /api/health and /api/state with redirect error, credentials included, no cache and a 7 second timeout.", "severity": "must" },
+    { "id": "capabilities", "rule": "Recognize bots.chat.v1, bots.ops.v1, bots.planning.v1, bots.context.v1 and bots.collaboration.v1 in an array or enabled-key map at the root or under capabilities.", "severity": "must" },
+    { "id": "health", "rule": "A JSON object from /api/health indicates connectivity unless ok is false or status is down, error or unhealthy.", "severity": "must" },
+    { "id": "counts", "rule": "Read activeBotCount and pendingApprovalCount, or count bots and approvals by status, optionally under state. A dash means a count is unavailable.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": [
+    {
+      "service": "bots",
+      "interface": "bots.chat.v1",
+      "api_version": "v1",
+      "required_capabilities": [],
+      "required_endpoints": [
+        { "method": "GET", "path": "/api/capabilities", "required_response_fields": ["capabilities"] },
+        { "method": "GET", "path": "/api/health", "required_response_fields": ["ok"] },
+        { "method": "GET", "path": "/api/state" }
+      ],
+      "fallback_behavior": "A failed probe marks the workspace offline and leaves counts unknown."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-store",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Local settings, migrations, recovery counting and the encrypted Core session vault for Blasto Bots Desktop.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Migrate older settings. Reject versions above 2."]
+  },
+  "invariants": [
+    { "id": "settings-version", "rule": "Write settings version 2. Accept serverUrl and windowBounds from older files.", "severity": "must" },
+    { "id": "defaults", "rule": "Default workspace is https://bots.blasto.dev. Language is auto, en or es. Theme is system, light or dark. Keep six recent HTTPS origins.", "severity": "must" },
+    { "id": "core-settings", "rule": "coreOrigin is an optional HTTPS origin. ssoClientId defaults to bots-desktop. Connecting to another workspace clears both.", "severity": "must" },
+    { "id": "atomic-write", "rule": "Write settings through a 0600 temporary file and rename. Rename a broken JSON file aside and recover defaults.", "severity": "must" },
+    { "id": "recovery", "rule": "Count unclean launches that restart within 30 seconds. Three such launches enter safe mode. A clean or stable launch clears the count.", "severity": "must" },
+    { "id": "reset", "rule": "Reset clears recent origins, appearance, language and saved bounds.", "severity": "must" },
+    { "id": "vault", "rule": "Persist the Core session only when OS encryption is available and Linux is not using basic_text. Otherwise keep it in memory until quit.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

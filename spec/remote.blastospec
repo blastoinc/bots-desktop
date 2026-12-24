@@ -1,0 +1,23 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-remote",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Pop out or focus live browser and desktop sessions in separate sandboxed windows.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep session ID and window-limit meanings."]
+  },
+  "invariants": [
+    { "id": "session-id", "rule": "Accept only a remote session ID matching ^[A-Za-z0-9_-]{1,128}$.", "severity": "must" },
+    { "id": "same-origin", "rule": "Load only a trusted workspace URL, defaulting to /remote/{id} on the configured origin.", "severity": "must" },
+    { "id": "limit", "rule": "Keep at most 12 remote windows. focusRemote only focuses an existing window.", "severity": "must" },
+    { "id": "clear", "rule": "Clear every remote window when the workspace changes, preferences reset, or the user signs out.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

@@ -1,0 +1,24 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-updater",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "GitHub updates for packaged Blasto Bots Desktop with explicit download and restart consent.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep consent, no-downgrade and no-prerelease rules."]
+  },
+  "invariants": [
+    { "id": "no-auto", "rule": "Do not download or install updates automatically.", "severity": "must" },
+    { "id": "consent", "rule": "Ask before download and again before restart. Later leaves the current version in place.", "severity": "must" },
+    { "id": "stable", "rule": "Disallow downgrade and prerelease.", "severity": "must" },
+    { "id": "packaged", "rule": "Check for updates only in a packaged app outside recovery. On Linux, require APPIMAGE.", "severity": "must" },
+    { "id": "provider", "rule": "Read GitHub Releases for blastoinc/bots-desktop until a public downloads host is configured.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

@@ -1,0 +1,26 @@
+{
+  "version": 5,
+  "kind": "service",
+  "service": "bots-desktop-security",
+  "repo": "blastoinc/bots-desktop",
+  "revision": 1,
+  "purpose": "Window sandbox, HTTPS origin checks, navigation guards and Core page allowlisting for Blasto Bots Desktop.",
+  "runtime": ["electron", "node"],
+  "compatibility": {
+    "policy": "additive-only",
+    "min_client_api_version": "v1",
+    "supports_unupdated_clients": true,
+    "rules": ["Keep existing origin, sandbox and navigation meanings."]
+  },
+  "invariants": [
+    { "id": "workspace-origin", "rule": "Accept only https://host or https://host:port with no path, query, hash, credentials or backslash.", "severity": "must" },
+    { "id": "trusted-https", "rule": "Trust a URL only when it is HTTPS, has no username or password, and matches the configured origin.", "severity": "must" },
+    { "id": "core-route", "rule": "Allow Core pages only on the exact Core origin for /authorize, /logout and /api/auth/sso/*.", "severity": "must" },
+    { "id": "external-links", "rule": "Open only credential-free HTTPS and mailto links in the system handler.", "severity": "must" },
+    { "id": "window-prefs", "rule": "Enable contextIsolation, sandbox, webSecurity and spellcheck. Disable nodeIntegration, webviewTag and navigateOnDragDrop.", "severity": "must" },
+    { "id": "navigation-guard", "rule": "Block in-window navigation and redirects that are not the local shell, the workspace origin or an allowed Core page. Deny popups and never let dropped files navigate.", "severity": "must" },
+    { "id": "ipc-senders", "rule": "Validate top-level IPC senders. Restrict settings to the bundled shell and workspace actions to the HTTPS origin.", "severity": "must" }
+  ],
+  "provides": [],
+  "consumes": []
+}

@@ -10,7 +10,7 @@ function workspaceRequest(value, origin) {
     const url = new URL(value)
     if (['ws:', 'wss:'].includes(url.protocol)) {
       const host = url.host
-      url.protocol = 'https:'
+      url.protocol = new URL(origin).protocol
       return host === new URL(origin).host && trusted(url, origin)
     }
     return trusted(value, origin)

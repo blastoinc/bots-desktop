@@ -1,7 +1,7 @@
 const electron = require('electron')
 const { app, BrowserWindow, Menu, nativeTheme, ipcMain, dialog, shell, Notification, session, screen } = electron
 const path = require('node:path')
-const { workspace, trusted, preferences, guard, shellURL } = require('./security')
+const { workspaceOrigin, trusted, preferences, guard, shellURL } = require('./security')
 const help = require('./help')
 const links = require('./deep-links')
 const { createStore, createVault, startup } = require('./store')
@@ -18,6 +18,10 @@ const { installDownloads } = require('./downloads')
 const { authManager } = require('./auth')
 const { loginPath, createRequest, ssoManager } = require('./sso')
 
+const { mountHeader } = require('./header')
+const { createSwitcher } = require('./switcher')
+
+let page, switcher, updateHeader
 let auth, sso
 let main, store, remote, refreshTray, client
 let safe = false
@@ -40,6 +44,14 @@ function focus() {
   main.show()
   main.focus()
 }
+function receiveOrigin(target) {
+  if (safe || switcher.suspended()) return
+  if (target === activeOrigin() && !mode && isWorkspace(page)) return
+  if (target !== activeOrigin() && dialog.showMessageBoxSync(main, {
+    message: t('switchWorkspace', { origin: target }), buttons: [t('close'), t('connect')], cancelId: 0
+  }) !== 1) return
+  connect(target)
+}
 function dispatch(link) {
   if (link.kind === 'auth') return sso?.receive(link.data) || auth?.receive(link.data)
   if (!main) {
@@ -47,6 +59,7 @@ function dispatch(link) {
     return
   }
   focus()
+  if (link.kind === 'open') return receiveOrigin(link.origin)
   if (link.kind === 'settings') return showShell('settings')
   if (safe || !read().configured) {
     pending = link
@@ -55,11 +68,12 @@ function dispatch(link) {
   if (link.kind === 'remote') remote.open(link.id)
   else go(link.path)
 }
-function showShell(page) {
-  mode = page
+function showShell(name) {
+  mode = name
+  updateHeader()
   updateTitle(main)
   focus()
-  main.loadURL(shellURL).catch(error => {
+  page.loadURL(shellURL).catch(error => {
     if (error.code !== 'ERR_ABORTED') console.error(error.code)
   })
 }
@@ -68,7 +82,7 @@ function go(route = '/') {
   if (safe || !read().configured) return
   mode = null
   updateTitle(main)
-  main.loadURL(help.navigationURL(origin(), main.webContents.getURL(), route)).catch(() => {}) // did-fail-load handles recovery
+  page.loadURL(help.navigationURL(origin(), page.getURL(), route)).catch(() => {}) // did-fail-load handles recovery
 }
 function change(value) {
   store.save({ language: value })
@@ -79,18 +93,22 @@ function updateTitle(win) {
   win.setTitle(t(win === main ? mode || 'home' : 'remote') + ' · ' + t('appName'))
 }
 function syncLocale() {
+  updateHeader()
   for (const win of BrowserWindow.getAllWindows()) {
     updateTitle(win)
-    win.webContents.send('desktop:locale', language())
+    const contents = win === main ? page : win.webContents
+    contents.send('desktop:locale', language())
   }
 }
 function syncTheme() {
   for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send('desktop:theme', themePayload(nativeTheme))
+    const contents = win === main ? page : win.webContents
+    contents.send('desktop:theme', themePayload(nativeTheme))
   }
 }
 function navigate(key) {
-  const contents = BrowserWindow.getFocusedWindow()?.webContents
+  const focused = BrowserWindow.getFocusedWindow()
+  const contents = focused === main ? page : focused?.webContents
   if (!contents) return
   const history = contents.navigationHistory
   if (key === 'back' && history.canGoBack()) history.goBack()
@@ -125,6 +143,7 @@ async function signIn(method) {
 async function signOut() {
   const source = activeOrigin()
   if (!source) return
+  switcher.clear()
   remote.clear()
   // The first call drops the token at once, so the second ends a session made in this window.
   const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/logout', {
@@ -156,9 +175,24 @@ function windowFor(primary) {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1e1d' : '#f7f6f2',
     webPreferences: preferences(partition)
   })
-  const contents = win.webContents
+  let contents = win.webContents
+  if (primary) {
+    const view = new electron.WebContentsView({ webPreferences: preferences(partition) })
+    win.contentView.addChildView(view)
+    page = view.webContents
+    contents = page
+    updateHeader = mountHeader(electron, win, view, switcher, () => ({
+      active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()]
+    }))
+    win.on('focus', () => switcher.refresh('focus'))
+  }
   win.on('page-title-updated', event => event.preventDefault())
   contents.on('did-finish-load', () => {
+    if (primary) {
+      updateHeader()
+      if (isWorkspace(contents)) switcher.refresh('load')
+      contents.focus()
+    }
     updateTitle(win)
     contents.send('desktop:locale', language())
     contents.send('desktop:theme', themePayload(nativeTheme))
@@ -169,7 +203,7 @@ function windowFor(primary) {
   guard(contents, activeOrigin, primary,
     url => shell.openExternal(url), value => {
       const link = links.parse(value)
-      if (link) dispatch(link)
+      if (link && link.kind !== 'open') dispatch(link)
     }, url => {
       const match = /^\/remote\/([a-zA-Z0-9_-]{1,128})$/.exec(new URL(url).pathname)
       if (!match) return false
@@ -183,13 +217,34 @@ function snapshot() {
   return { preference, theme, workspaceUrl, recentWorkspaces, safe, mode,
     language: language(), strings: dictionaries[language()] }
 }
+function connect(target) {
+  if (target !== origin()) {
+    switcher.clear()
+    remote.clear()
+    sso.forget()
+    store.save({ coreOrigin: null, ssoClientId: null })
+    pending = null
+    status = {}
+  }
+  store.save({ configured: true, workspaceUrl: target, recentWorkspaces: [target, ...read().recentWorkspaces] })
+  safe = false
+  menus()
+  setImmediate(() => {
+    const link = pending
+    pending = null
+    if (!link || link.kind === 'remote') go()
+    if (link) dispatch(link)
+    poll()
+  })
+  return true
+}
 function bindIPC() {
   function handle(name, local, fn) {
     ipcMain.handle('desktop:' + name, (event, value) => {
       const frame = event.senderFrame
       if (!frame || frame !== event.sender.mainFrame) return false
       if (local || (name === 'search' && frame.url === shellURL)) {
-        if (event.sender !== main.webContents || frame.url !== shellURL || !mode) return false
+        if (event.sender !== page || frame.url !== shellURL || !mode) return false
       } else if (safe || !read().configured || !trusted(frame.url, origin())) return false
       return fn(value, frame, event.sender)
     })
@@ -201,7 +256,7 @@ function bindIPC() {
     return true
   })
   handle('oauth', false, async (method, frame, sender) => {
-    if (sender !== main.webContents) return false
+    if (sender !== page) return false
     return await sso.find().catch(() => null) ? signIn(method) : auth.start(frame, method)
   })
   handle('settings', true, snapshot)
@@ -217,7 +272,7 @@ function bindIPC() {
     return snapshot()
   })
   handle('check', true, async value => {
-    const target = workspace(value)
+    const target = workspaceOrigin(value)
     if (!target) return { message: t('invalid') }
     const result = await discover(target, client.fetch.bind(client))
     return { message: result.online ? t('checked', {
@@ -225,28 +280,14 @@ function bindIPC() {
     }) : t('failed') }
   })
   handle('connect', true, value => {
-    const target = workspace(value)
-    if (!target) return false
-    if (target !== origin()) {
-      remote.clear()
-      sso.forget()
-      store.save({ coreOrigin: null, ssoClientId: null })
-      pending = null
-      status = {}
-    }
-    store.save({ configured: true, workspaceUrl: target, recentWorkspaces: [target, ...read().recentWorkspaces] })
-    safe = false
-    menus()
-    setImmediate(() => {
-      const link = pending
-      pending = null
-      if (!link || link.kind === 'remote') go()
-      if (link) dispatch(link)
-      poll()
-    })
-    return true
+    const target = workspaceOrigin(value)
+    return !!target && connect(target)
+  })
+  handle('revision', false, (value, frame, sender) => {
+    if (sender === page) switcher.refresh('revision', value)
   })
   handle('reset', true, () => {
+    switcher.clear()
     remote.clear()
     sso.forget()
     store.reset()
@@ -284,10 +325,12 @@ function ready() {
     vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
     done(ok) {
       if (!ok) return ssoMessage('ssoFailed')
+      switcher.clear()
       go()
       poll()
     }
   })
+  switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   syncHeaders(client, origin, language, sso.token)
   installDownloads(client, electron, t, now, isWorkspace)
   auth = authManager(language, url => shell.openExternal(url), focus)
@@ -303,7 +346,7 @@ function ready() {
     }
     const source = origin()
     const frame = contents.mainFrame
-    dialog.showMessageBox(BrowserWindow.fromWebContents(contents), {
+    dialog.showMessageBox(contents === page ? main : BrowserWindow.fromWebContents(contents), {
       message: t('mic', { host: new URL(source).host }), buttons: [t('deny'), t('allow')], cancelId: 0
     }).then(({ response }) => {
       const allowed = response === 1 && source === activeOrigin() && isWorkspace(contents) &&
@@ -313,25 +356,51 @@ function ready() {
       callback(allowed)
     }, () => callback(false))
   })
+  client.webRequest.onCompleted(({ url, method, statusCode, responseHeaders }) => {
+    if (!trusted(url, activeOrigin())) return
+    const path = new URL(url).pathname
+    if (statusCode === 402) return switcher.clear(true)
+    if (statusCode === 401 && path.startsWith('/api/')) return switcher.clear()
+    if (statusCode < 200 || statusCode >= 400) return
+    if ((method === 'POST' && ['/api/setup', '/api/login'].includes(path)) ||
+        ['/api/auth/sso/callback', '/auth/github/callback'].includes(path)) {
+      switcher.clear()
+      switcher.refresh('auth')
+    } else if (path === '/api/entitlements/sync') switcher.refresh('sync')
+    else {
+      const key = Object.keys(responseHeaders || {}).find(name => name.toLowerCase() === 'x-entitlements-revision')
+      if (key && !['/api/entitlements', '/api/app-switcher'].includes(path)) {
+        switcher.refresh('revision', Number(responseHeaders[key][0]))
+      }
+    }
+  })
   // Also cover history traversals, which can bypass will-navigate.
   client.webRequest.onBeforeRequest((details, done) => {
+    if (trusted(details.url, activeOrigin()) &&
+        ['/api/logout', '/logout', '/api/auth/sso/logout'].includes(new URL(details.url).pathname)) {
+      switcher.clear()
+      if (details.webContentsId === page?.id) sso.signOut()
+    }
     if (details.resourceType === 'webSocket') return done({ cancel: !workspaceRequest(details.url, activeOrigin()) })
     // HTTPS event streams are subresources, never top-level navigations.
     if (details.resourceType !== 'mainFrame') return done({})
-    const local = details.url === shellURL && details.webContentsId === main?.webContents.id && !!mode
+    const local = details.url === shellURL && details.webContentsId === page?.id && !!mode
     const allowed = !safe && read().configured && trusted(details.url, origin())
-    const core = details.webContentsId === main?.webContents.id && sso.allows(details.url)
+    const core = details.webContentsId === page?.id && sso.allows(details.url)
     // The web client opens this page after its own sign-out, so end the desktop session with it.
-    if (core && new URL(details.url).pathname === '/logout') sso.signOut()
+    if (core && new URL(details.url).pathname === '/logout') {
+      switcher.clear()
+      sso.signOut()
+    }
     done({ cancel: !local && !allowed && !core })
   })
   main = windowFor(true)
-  main.webContents.on('will-navigate', (event, url) => {
+  page.on('will-navigate', (event, url) => {
     if (!trusted(url, activeOrigin()) || new URL(url).pathname !== loginPath) return
     event.preventDefault()
     signIn()
   })
-  main.webContents.on('did-start-navigation', (event, details, inPlace, top) => {
+  page.on('did-start-navigation', (event, details, inPlace, top) => {
     if ((event.isMainFrame ?? details?.isMainFrame ?? top) &&
         !(event.isSameDocument ?? details?.isSameDocument ?? inPlace)) auth.cancel()
   })
@@ -346,10 +415,10 @@ function ready() {
       main.hide()
     }
   })
-  main.webContents.on('did-fail-load', (_, code, description, url, top) => {
+  page.on('did-fail-load', (_, code, description, url, top) => {
     if (top && code !== -3 && !mode && !quitting && (trusted(url, origin()) || sso.allows(url))) showShell('offline')
   })
-  main.webContents.on('render-process-gone', () => {
+  page.on('render-process-gone', () => {
     if (quitting) return
     if (safe) return app.exit(1)
     app.relaunch()
@@ -362,14 +431,22 @@ function ready() {
   if (process.platform === 'darwin') electron.autoUpdater.on('before-quit-for-update', prepareQuit)
   app.on('will-quit', () => store.save({ started: null, crashes: 0 }))
   const initial = pending
-  if (initial?.kind === 'settings') pending = null
-  if (safe || !read().configured) showShell('welcome')
+  if (initial?.kind === 'settings' || initial?.kind === 'open') pending = null
+  if (!safe && initial?.kind === 'open') {
+    if (read().configured) {
+      go()
+      poll()
+    } else showShell('welcome')
+    if (initial.origin !== activeOrigin()) dispatch(initial)
+  } else if (safe || !read().configured) showShell('welcome')
   else {
     pending = null
     if (!initial || initial.kind === 'remote') go()
     if (initial) dispatch(initial)
     poll()
   }
+  if (activeOrigin()) switcher.refresh('boot')
+  electron.powerMonitor.on('resume', () => switcher.refresh('focus'))
   setInterval(poll, 60000).unref()
   if (!safe && app.isPackaged && (process.platform !== 'linux' || process.env.APPIMAGE)) {
     updates(require('electron-updater').autoUpdater, async (message, action) => {

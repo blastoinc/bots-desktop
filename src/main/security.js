@@ -7,16 +7,37 @@ function workspace(value) {
   try { return new URL(value).origin } catch { return null }
 }
 
+function local(value) {
+  return typeof value === 'string' && process.env.BLASTO_LOCAL_MODE === 'true' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value)
+}
+
+function switchOrigin(value) {
+  if (typeof value !== 'string' || (!local(value) &&
+      !/^https:\/\/(?:[a-zA-Z0-9.-]+|\[[\da-fA-F:.]+\])(?::\d+)?\/?$/.test(value))) return null
+  try {
+    const url = new URL(value)
+    const host = url.hostname
+    if (host.length > 253 || host === 'example' || url.port === '0' || /^(?:0\.0\.0\.0|\[::\])$/.test(host) ||
+        /(^|\.)(?:placeholder|changeme|replace-me|your-?domain|example\.(?:com|org|net)|invalid)(\.|$)/i.test(host) ||
+        (!host.startsWith('[') && host.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)))) return null
+    return url.origin
+  } catch { return null }
+}
+
+function workspaceOrigin(value) {
+  return workspace(value) || (local(value) ? switchOrigin(value) : null)
+}
+
 function trusted(value, origin) {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && !url.username && !url.password && url.origin === origin
+    return (url.protocol === 'https:' || local(url.origin)) && !url.username && !url.password && url.origin === origin
   } catch { return false }
 }
 
 /** The only Core pages that a workspace window may show: sign-in and sign-out. */
 function coreRoute(value, core) {
-  if (!core || !trusted(value, core)) return false
+  if (!workspace(core) || !trusted(value, core)) return false
   const { pathname } = new URL(value)
   return ['/authorize', '/logout'].includes(pathname) || pathname.startsWith('/api/auth/sso/')
 }
@@ -62,4 +83,4 @@ function guard(contents, origin, local, open, route, popOut = () => false, sso =
     return { action: 'deny' }
   })
 }
-module.exports = { workspace, trusted, coreRoute, external, preferences, guard, shellURL }
+module.exports = { switchOrigin, workspaceOrigin, workspace, trusted, coreRoute, external, preferences, guard, shellURL }

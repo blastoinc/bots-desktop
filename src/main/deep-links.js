@@ -1,8 +1,14 @@
+const { switchOrigin } = require('./security')
 const { parseAuthCallback } = require('./auth')
 const help = require('./help')
 const paths = { bot: 'bots', room: 'rooms', approval: 'approvals', remote: 'remote' }
 function parse(value) {
   if (typeof value !== 'string') return null
+  if (/^blasto-bots:\/\/open\/?\?[^#]*$/i.test(value)) {
+    const origins = new URL(value).searchParams.getAll('origin')
+    const origin = origins.length === 1 && switchOrigin(origins[0])
+    return origin ? { kind: 'open', origin } : null
+  }
   const auth = parseAuthCallback(value)
   if (auth) return { kind: 'auth', data: auth }
   const topic = /^blasto-bots:\/\/help\/(docs|assistant)\/?$/i.exec(value)

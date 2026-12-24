@@ -1,4 +1,4 @@
-const { workspace } = require('./security')
+const { workspaceOrigin } = require('./security')
 const supported = ['chat', 'ops', 'planning', 'context', 'collaboration'].map(name => 'bots.' + name + '.v1')
 
 function summary(data) {
@@ -13,7 +13,7 @@ function summary(data) {
   }
 }
 async function discover(origin, request = fetch) {
-  if (!workspace(origin)) throw new Error('Invalid workspace')
+  if (!workspaceOrigin(origin)) throw new Error('Invalid workspace')
   async function probe(name) {
     try {
       const response = await request(new URL('/api/' + name, origin).href, {

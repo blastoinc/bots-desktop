@@ -1,12 +1,30 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
-if (process.isMainFrame) {
+if (process.isMainFrame) installBridge()
+
+function installBridge() {
   const invoke = (name, value) => ipcRenderer.invoke('desktop:' + name, value)
   function subscribe(channel, callback) {
     if (typeof callback !== 'function') throw new TypeError()
     const listener = (_, payload) => callback(payload)
     ipcRenderer.on('desktop:' + channel, listener)
     return () => ipcRenderer.removeListener('desktop:' + channel, listener)
+  }
+
+  if (location.protocol === 'file:' && location.pathname.endsWith('/switcher.html')) {
+    contextBridge.exposeInMainWorld('appSwitcher', {
+      subscribe: callback => subscribe('switcher', callback),
+      jump: callback => subscribe('jump', callback),
+      expand: value => invoke('switch', value === true),
+      launch: (id, browser) => invoke('switch', { id, browser })
+    })
+    return
+  }
+  if (typeof window !== 'undefined' && ['https:', 'http:'].includes(location.protocol)) {
+    window.addEventListener('blasto:entitlements-change', event => {
+      const revision = event.detail?.revision
+      if (Number.isSafeInteger(revision)) invoke('revision', revision)
+    })
   }
 
   let search

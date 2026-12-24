@@ -74,3 +74,9 @@ Register a public client in Core with the ID `bots-desktop`, the app `bots` and 
 Workspace requests carry the selected Accept-Language value from [the language contract](../spec/i18n.json). Listen for `onLocaleChanged(language => …)` or `blasto:locale-change` with `detail.language` to switch translations without discarding drafts or disconnecting calls. The preload sets the document language. The web app must implement live translation changes. Theme subscribers receive `{ source, dark }` via `onThemeChanged` or `blasto:theme-change`. Bridge subscriptions return an unsubscribe function.
 
 HTTPS event streams pass through. WebSockets must match the workspace authority. Use WSS in production because Chromium mixed-content rules still apply. Voice requires user consent for audio capture. Standard file inputs use Chromium's picker. Downloads suggest a sanitized name in Downloads, prompt for a destination and show progress and completion where native notifications are supported. Click completion to reveal the file. Right-click offers editing, spelling suggestions and link copying.
+
+## Cross-app switcher
+
+The desktop header reads authenticated GET `/api/entitlements` or GET `/api/app-switcher` through the workspace session. The server owns product scopes, operator access and ordering. The workspace can signal a newer revision through the `X-Entitlements-Revision` response header or a `blasto:entitlements-change` event with `detail.revision`. Desktop collapses the switcher during suspension and leaves renewal to the workspace.
+
+With multiple apps, use the top-left button or Cmd/Ctrl + K. Desktop tries the registered sibling handler first. Cmd/Ctrl + Enter requests the browser directly. Incoming `blasto-bots://open?origin=<encoded-origin>` links ask before changing workspaces. Only `BLASTO_LOCAL_MODE=true` permits HTTP on localhost and 127.0.0.1. Core still requires HTTPS.

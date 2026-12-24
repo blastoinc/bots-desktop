@@ -127,7 +127,9 @@ test('attachment and context documentation matches the service contract', () => 
   const doc = fs.readFileSync('docs/WEB_PARITY.md', 'utf8')
   const guide = fs.readFileSync('CLAUDE.md', 'utf8')
   assert.equal(fs.readFileSync('AGENTS.md', 'utf8'), guide)
-  const section = doc.split('## Files and context\n')[1].split('\n## ')[0]
+  const [, body] = doc.split(/^## Files and context\r?\n/m)
+  assert.notEqual(body, undefined, 'Missing "## Files and context" in docs/WEB_PARITY.md')
+  const section = body.split(/^## /m)[0]
   const lower = section.toLowerCase()
   assert.ok(section.includes(`Up to ${attachments.maxFilesPerMessage} files and ${attachments.maxTotalMB} MB`))
   for (const value of [...attachments.surfaces, ...attachments.input, ...attachments.categories, ...attachments.blocked]) {

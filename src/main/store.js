@@ -45,7 +45,15 @@ function createStore(file) {
   }
   let state = migrate(raw)
   function save(patch, reset = false) {
-    const next = migrate(reset ? {} : { ...state, ...patch })
+    const incoming = reset ? {} : { ...state, ...patch }
+    // Keep the additive theme alias aligned when only one field is patched.
+    if (patch && Object.hasOwn(patch, 'theme') && !Object.hasOwn(patch, 'theme_preference')) {
+      incoming.theme_preference = patch.theme
+    }
+    if (patch && Object.hasOwn(patch, 'theme_preference') && !Object.hasOwn(patch, 'theme')) {
+      incoming.theme = patch.theme_preference
+    }
+    const next = migrate(incoming)
     fs.writeFileSync(file + '.tmp', JSON.stringify(next), { mode: 0o600, flush: true })
     fs.renameSync(file + '.tmp', file)
     state = next

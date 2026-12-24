@@ -26,6 +26,10 @@ button:focus-visible, [aria-selected=true] { outline: 2px solid var(--blasto-foc
 .brand span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .brand:focus-visible { outline-offset: 2px }
 img { width: 20px; height: 20px; border-radius: 21.875% }
+:root[data-theme="dark"] img { box-shadow: 0 0 0 1px var(--blasto-line-strong) }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) img { box-shadow: 0 0 0 1px var(--blasto-line-strong) }
+}
 i { width: 14px; height: 14px; color: var(--blasto-muted) }
 .brand i::before {
   content: ''; display: block; margin: 2px auto; width: 6px; height: 6px;

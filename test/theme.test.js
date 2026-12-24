@@ -5,7 +5,7 @@ const { choose, resolved, canvasColor, argument, fromArgv, payload } = require('
 const { readProfileTheme, writeProfileTheme, themePath } = require('../src/main/theme')
 const { preferences } = require('../src/main/security')
 const service = require('../spec/service.json')
-const blastospec = require('../spec/theme.blastospec')
+const blastospec = JSON.parse(fs.readFileSync('spec/theme.blastospec', 'utf8'))
 
 const origin = 'https://bots.blasto.dev'
 const legacy = /#f7f6f2|#fffefa|#ad4828|#1f1e1d|#f29a75|#282725/i

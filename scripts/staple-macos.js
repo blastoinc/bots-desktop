@@ -99,29 +99,73 @@ function sha512(file) {
   return crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64')
 }
 
-function appBuilderPath() {
+function resolveModule(request) {
   try {
-    return require('app-builder-bin').appBuilderPath
+    return require.resolve(request)
   } catch {
-    const arch = process.arch === 'arm64' ? 'arm64' : 'amd64'
-    const platform = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
-    const suffix = process.platform === 'win32' ? '.exe' : ''
-    const candidate = path.join('node_modules', 'app-builder-bin', platform, `app-builder_${arch}${suffix}`)
-    if (fs.existsSync(candidate)) return candidate
-    throw new Error('app-builder is missing, so disk image blockmaps cannot be refreshed')
+    return null
   }
 }
 
-function refreshDiskImageMetadata(dir, dmgs) {
-  const hashes = new Map(dmgs.map(file => {
+function buildBlockMapFn() {
+  const candidates = [
+    resolveModule('app-builder-lib/out/targets/blockmap/blockmap.js'),
+    (() => {
+      const pkg = resolveModule('app-builder-lib/package.json')
+      return pkg && path.join(path.dirname(pkg), 'out/targets/blockmap/blockmap.js')
+    })(),
+    (() => {
+      const pkg = resolveModule('electron-builder/package.json')
+      return pkg && path.join(path.dirname(pkg), 'node_modules/app-builder-lib/out/targets/blockmap/blockmap.js')
+    })()
+  ]
+  for (const file of candidates) {
+    if (!file || !fs.existsSync(file)) continue
+    const loaded = require(file)
+    if (typeof loaded.buildBlockMap === 'function') return loaded.buildBlockMap
+  }
+  return null
+}
+
+function appBuilderPath() {
+  try {
+    const exported = require('app-builder-bin').appBuilderPath
+    if (exported) return exported
+  } catch {}
+  const arch = process.arch === 'arm64' ? 'arm64' : process.arch === 'ia32' ? 'ia32' : 'x64'
+  const candidates = process.platform === 'darwin'
+    ? [path.join('node_modules', 'app-builder-bin', 'mac', `app-builder_${process.arch === 'arm64' ? 'arm64' : 'amd64'}`)]
+    : process.platform === 'win32'
+      ? [path.join('node_modules', 'app-builder-bin', 'win', arch, 'app-builder.exe')]
+      : [path.join('node_modules', 'app-builder-bin', 'linux', arch, 'app-builder')]
+  return candidates.find(file => fs.existsSync(file)) || null
+}
+
+async function writeBlockmap(file, blockmap) {
+  const buildBlockMap = buildBlockMapFn()
+  if (buildBlockMap) {
+    await buildBlockMap(file, 'gzip', blockmap)
+    return
+  }
+  const builder = appBuilderPath()
+  if (builder) {
+    capture(builder, ['blockmap', '--input', file, '--output', blockmap])
+    return
+  }
+  throw new Error('electron-builder blockmap support is missing, so disk image blockmaps cannot be refreshed')
+}
+
+async function refreshDiskImageMetadata(dir, dmgs) {
+  const hashes = new Map()
+  for (const file of dmgs) {
     const blockmap = `${file}.blockmap`
-    capture(appBuilderPath(), ['blockmap', '--input', file, '--output', blockmap])
-    return [path.basename(file), {
+    await writeBlockmap(file, blockmap)
+    hashes.set(path.basename(file), {
       sha512: sha512(file),
       size: fs.statSync(file).size,
       blockMapSize: fs.existsSync(blockmap) ? fs.statSync(blockmap).size : undefined
-    }]
-  }))
+    })
+  }
   for (const name of fs.readdirSync(dir).filter(entry => /^latest.*\.yml$/.test(entry))) {
     const file = path.join(dir, name)
     const lines = fs.readFileSync(file, 'utf8').split('\n')
@@ -153,7 +197,7 @@ function refreshDiskImageMetadata(dir, dmgs) {
   }
 }
 
-function staplePackages(dir = 'dist', env = process.env) {
+async function staplePackages(dir = 'dist', env = process.env) {
   const teamId = env.APPLE_TEAM_ID || ''
   if (!/^[A-Z0-9]{10}$/.test(teamId)) throw new Error('APPLE_TEAM_ID is missing or malformed')
   const apps = list(dir, name => name.endsWith('.app'))
@@ -165,12 +209,16 @@ function staplePackages(dir = 'dist', env = process.env) {
   withSigningKeychain(env, keychain => {
     for (const dmg of dmgs) stapleAndVerifyDmg(dmg, identity, keychain, env)
   })
-  refreshDiskImageMetadata(dir, dmgs)
+  await refreshDiskImageMetadata(dir, dmgs)
   return { apps, dmgs, identity }
 }
 
 if (require.main === module) {
-  const { apps, dmgs } = staplePackages()
-  console.log(`Stapled and verified ${apps.length} apps and ${dmgs.length} disk images`)
+  staplePackages().then(({ apps, dmgs }) => {
+    console.log(`Stapled and verified ${apps.length} apps and ${dmgs.length} disk images`)
+  }).catch(error => {
+    console.error(process.env.GITHUB_ACTIONS ? `::error::${error.message}` : error.message)
+    process.exitCode = 1
+  })
 }
 module.exports = { staplePackages, refreshDiskImageMetadata, decodeCertificate }

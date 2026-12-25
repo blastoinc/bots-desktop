@@ -70,7 +70,7 @@ test('Windows prepackaged update metadata keeps the verified publisher', t => {
   pinWindowsPublisher(dir, 'Blasto Inc')
   assert.equal(fs.readFileSync(file, 'utf8').match(/publisherName:/g).length, 1)
 })
-test('macOS update metadata follows stapled disk images', t => {
+test('macOS update metadata follows stapled disk images', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-dmg-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const dmg = path.join(dir, 'Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg')
@@ -85,7 +85,7 @@ test('macOS update metadata follows stapled disk images', t => {
     'sha512: old',
     ''
   ].join('\n'))
-  refreshDiskImageMetadata(dir, [dmg])
+  await refreshDiskImageMetadata(dir, [dmg])
   const updated = fs.readFileSync(path.join(dir, 'latest-mac.yml'), 'utf8')
   assert.doesNotMatch(updated, /sha512: old/)
   assert.match(updated, /size: 10/)

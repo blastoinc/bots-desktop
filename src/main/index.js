@@ -308,11 +308,9 @@ function bindIPC() {
   })
   handle('check', true, async value => {
     const target = workspaceOrigin(value)
-    if (!target) return { message: t('invalid') }
+    if (!target) return { ok: false, message: t('invalid') }
     const result = await discover(target, client.fetch.bind(client))
-    return { message: result.online ? t('checked', {
-      time: formatDateTime(language(), new Date()), count: result.capabilities.length
-    }) : t('failed') }
+    return { ok: result.online, message: t(result.online ? 'checked' : 'failed') }
   })
   handle('connect', true, value => {
     const target = workspaceOrigin(value)

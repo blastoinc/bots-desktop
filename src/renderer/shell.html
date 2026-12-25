@@ -11,35 +11,38 @@
 </head>
 <body>
   <main hidden>
-    <header><img src="../../assets/icon-256.png" width="44" height="44" alt=""><span data-text="appName"></span></header>
-    <aside hidden role="alert"><strong data-text="safe"></strong><p data-text="warning"></p><button id="reset" data-text="reset"></button></aside>
-    <h1></h1>
-    <p id="hint"></p>
+    <header>
+      <img src="../../assets/bots.svg" width="40" height="40" alt="">
+      <h1></h1>
+      <p id="hint" role="alert" hidden></p>
+    </header>
     <form>
       <label for="url" data-text="url"></label>
       <input id="url" list="recent" autocomplete="off">
       <datalist id="recent"></datalist>
-      <div class="row">
-        <label><span data-text="language"></span>
-          <select id="language"><option value="auto" data-text="auto"></option><option value="en" data-text="en"></option><option value="es" data-text="es"></option></select>
-        </label>
-        <div class="field">
-          <span data-text="theme" id="theme-label"></span>
-          <div class="theme-segmented" role="group" aria-labelledby="theme-label">
-            <button type="button" data-theme-choice="system" data-text="system"></button>
-            <button type="button" data-theme-choice="light" data-text="light"></button>
-            <button type="button" data-theme-choice="dark" data-text="dark"></button>
-          </div>
+      <button id="connect" class="primary"></button>
+      <div class="actions">
+        <button type="button" id="check" data-text="check"></button>
+        <button type="button" id="reset" data-text="reset" hidden></button>
+      </div>
+      <div class="feedback">
+        <p role="status"></p>
+        <div class="action-error" hidden role="alert">
+          <span class="action-error-message"></span>
+          <button type="button" id="retry" data-text="retry" hidden></button>
         </div>
       </div>
-      <p role="status"></p>
-      <div class="action-error" hidden role="alert">
-        <span class="action-error-message"></span>
-        <button type="button" id="retry" data-text="retry"></button>
+      <div class="preference">
+        <label for="language" data-text="language"></label>
+        <select id="language"><option value="auto" data-text="auto"></option><option value="en" data-text="en"></option><option value="es" data-text="es"></option></select>
       </div>
-      <div class="row">
-        <button type="button" id="check" data-text="check"></button>
-        <button id="connect"></button>
+      <div class="preference">
+        <span data-text="theme" id="theme-label"></span>
+        <div class="theme-segmented" role="group" aria-labelledby="theme-label">
+          <button type="button" data-theme-choice="system" data-text="system"></button>
+          <button type="button" data-theme-choice="light" data-text="light"></button>
+          <button type="button" data-theme-choice="dark" data-text="dark"></button>
+        </div>
       </div>
     </form>
   </main>

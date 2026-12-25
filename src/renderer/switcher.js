@@ -100,7 +100,7 @@ function show(quick) {
   } else {
     const footer = element('footer', strings.switcher_shortcut_hint)
     footer.append(element('kbd', mac ? '⌘K' : 'Ctrl+K'))
-    panel.append(element('h2', label), list, footer)
+    panel.append(list, footer)
   }
   results()
 }

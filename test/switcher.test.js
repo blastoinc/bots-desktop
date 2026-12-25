@@ -168,8 +168,9 @@ test('switcher copy, image isolation, styles and package parity', () => {
   const html = fs.readFileSync('src/renderer/switcher.html', 'utf8')
   assert.match(html, /img-src 'self'/)
   const css = fs.readFileSync('src/renderer/switcher.css', 'utf8')
-  assert.match(css, /box-shadow: 0 0 0 1px var\(--blasto-line-strong\)/)
-  assert.match(css, /var\(--blasto-topbar-bg\)/)
+  assert.match(fs.readFileSync('src/renderer/tokens.css', 'utf8'), /img \{[^}]*box-shadow: 0 0 0 1px var\(--tile-line\)/)
+  assert.match(css, /header \{[^}]*background: var\(--rail\)/)
+  assert.match(css, /^:root \{[^}]*background: transparent/)
   assert.doesNotMatch(css, /#f44d18|#ad4828|#f29a75/i)
 })
 

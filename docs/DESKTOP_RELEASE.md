@@ -6,19 +6,19 @@
 2. Run the Release workflow manually. Each runner installs dependencies with Node 22, checks syntax, runs tests and builds packages. Download the per-OS artifacts. A manual run never uploads to Releases, even on a tag.
 3. Configure [package signing](SIGNING.md) and run the workflow again from `main` with **sign** checked. Restrict tag creation and workflow changes to trusted maintainers. Keep signing material out of source control and logs.
 
-Pull requests that change packaging files also build unsigned packages on all three platforms.
+Pull requests that change packaging files also build unsigned packages on all three platforms. Tag releases always sign and fail if a credential is missing.
 
 | Target | Outputs | With signing on |
 | --- | --- | --- |
-| macOS | arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. Review the JIT entitlement in build/entitlements.mac.plist with each Electron upgrade. | Developer ID Application signature with the hardened runtime, notarized and stapled |
+| macOS | arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. Review the JIT entitlement in build/entitlements.mac.plist with each Electron upgrade. | Developer ID Application signature with the hardened runtime, notarized with `notarytool` and stapled |
 | Windows | x64 NSIS installer | App, elevation helper, uninstaller and installer signed with Azure Artifact Signing |
-| Linux | x64 AppImage and Debian packages. AppImage users need executable permissions and desktop integration for protocol registration. Replace Debian packages via the system package manager. | Detached GPG `.asc` signature per package, plus the public key |
+| Linux | x64 AppImage and Debian packages. AppImage users need executable permissions and desktop integration for protocol registration. Replace Debian packages via the system package manager. | Detached GPG `.asc` signature per package, `SHA256SUMS`, `SHA256SUMS.asc` and `blasto-release-key.asc` |
 
 ## Stage an internal release
 
 GitHub Releases in this private repository are an internal release record. Customers cannot open them.
 
-Set `SIGN_PACKAGES` to `true` and `RELEASE_TOKEN` to a repository-scoped GitHub token with contents write access. Pushing a v-prefixed tag that matches the package version then signs every package and creates one draft release after all three platforms succeed. Without the token, a signed tag build produces workflow artifacts only. Without `SIGN_PACKAGES`, a tag build produces unsigned artifacts and no draft. If a draft for the tag already exists, review and remove it before retrying.
+Set `RELEASE_TOKEN` to a repository-scoped GitHub token with contents write access. Pushing a v-prefixed tag that matches the package version then signs every package and creates one draft release after all three platforms succeed. Without the token, a signed tag build produces workflow artifacts only. A tag build fails if any signing credential is missing. If a draft for the tag already exists, review and remove it before retrying.
 
 Before publishing the draft, install each package. Inspect macOS notarization, Windows signature status and Linux signatures. Check both Mac architectures. Keep installer names, ZIPs, blockmaps and all latest update YAML files exactly as generated. Verify each metadata URL, size and SHA-512 against the uploaded artifact.
 
@@ -38,7 +38,9 @@ The recommended path is a public, read-only Cloudflare R2 bucket on `downloads.b
    https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-win-x64.exe
    https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-x86_64.AppImage
    https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-amd64.deb
-   https://downloads.blasto.dev/bots-desktop/blasto-linux-signing-key.asc
+   https://downloads.blasto.dev/bots-desktop/SHA256SUMS
+   https://downloads.blasto.dev/bots-desktop/SHA256SUMS.asc
+   https://downloads.blasto.dev/bots-desktop/blasto-release-key.asc
    ```
 
 4. Never replace a versioned file after publication. Ship a higher version instead. Give versioned files a long cache lifetime and `latest*.yml` a short one.

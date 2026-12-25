@@ -1,5 +1,7 @@
 const { spawnSync } = require('node:child_process')
+const crypto = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 
 function capture(command, args) {
@@ -26,6 +28,35 @@ function identityFrom(app) {
   const authority = details.split('\n').find(line => line.startsWith('Authority=Developer ID Application: '))
   if (!authority) throw new Error(`No Developer ID Application identity on ${app}`)
   return authority.slice('Authority='.length)
+}
+
+function decodeCertificate(value) {
+  const text = String(value || '').trim()
+  if (!text) throw new Error('MACOS_CERTIFICATE_P12 is missing')
+  if (fs.existsSync(text)) return fs.readFileSync(text)
+  return Buffer.from(text.replace(/\s+/g, ''), 'base64')
+}
+
+function withSigningKeychain(env, run) {
+  const password = env.MACOS_CERTIFICATE_PASSWORD
+  if (!password) throw new Error('MACOS_CERTIFICATE_PASSWORD is missing')
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-mac-sign-'))
+  const keychain = path.join(work, 'signing.keychain-db')
+  const keychainPassword = crypto.randomBytes(32).toString('hex')
+  const certificate = path.join(work, 'certificate.p12')
+  try {
+    fs.writeFileSync(certificate, decodeCertificate(env.MACOS_CERTIFICATE_P12), { mode: 0o600 })
+    capture('security', ['create-keychain', '-p', keychainPassword, keychain])
+    capture('security', ['set-keychain-settings', '-lut', '3600', keychain])
+    capture('security', ['unlock-keychain', '-p', keychainPassword, keychain])
+    capture('security', ['import', certificate, '-k', keychain, '-P', password, '-T', '/usr/bin/codesign'])
+    capture('security', ['set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s', '-k', keychainPassword, keychain])
+    capture('security', ['list-keychains', '-d', 'user', '-s', keychain, path.join(os.homedir(), 'Library/Keychains/login.keychain-db')])
+    return run(keychain)
+  } finally {
+    spawnSync('security', ['delete-keychain', keychain], { encoding: 'utf8' })
+    fs.rmSync(work, { recursive: true, force: true })
+  }
 }
 
 function notarize(file, env) {
@@ -55,13 +86,71 @@ function stapleAndVerifyApp(app, teamId) {
   capture('spctl', ['--assess', '--type', 'execute', '--verbose=2', app])
 }
 
-function stapleAndVerifyDmg(dmg, identity, env) {
-  capture('codesign', ['--force', '--sign', identity, '--timestamp', dmg])
+function stapleAndVerifyDmg(dmg, identity, keychain, env) {
+  capture('codesign', ['--force', '--sign', identity, '--keychain', keychain, '--timestamp', dmg])
   notarize(dmg, env)
   capture('xcrun', ['stapler', 'staple', dmg])
   capture('codesign', ['--verify', '--deep', '--strict', '--verbose=2', dmg])
   capture('xcrun', ['stapler', 'validate', dmg])
   capture('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose=2', dmg])
+}
+
+function sha512(file) {
+  return crypto.createHash('sha512').update(fs.readFileSync(file)).digest('base64')
+}
+
+function appBuilderPath() {
+  try {
+    return require('app-builder-bin').appBuilderPath
+  } catch {
+    const arch = process.arch === 'arm64' ? 'arm64' : 'amd64'
+    const platform = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux'
+    const suffix = process.platform === 'win32' ? '.exe' : ''
+    const candidate = path.join('node_modules', 'app-builder-bin', platform, `app-builder_${arch}${suffix}`)
+    if (fs.existsSync(candidate)) return candidate
+    throw new Error('app-builder is missing, so disk image blockmaps cannot be refreshed')
+  }
+}
+
+function refreshDiskImageMetadata(dir, dmgs) {
+  const hashes = new Map(dmgs.map(file => {
+    const blockmap = `${file}.blockmap`
+    capture(appBuilderPath(), ['blockmap', '--input', file, '--output', blockmap])
+    return [path.basename(file), {
+      sha512: sha512(file),
+      size: fs.statSync(file).size,
+      blockMapSize: fs.existsSync(blockmap) ? fs.statSync(blockmap).size : undefined
+    }]
+  }))
+  for (const name of fs.readdirSync(dir).filter(entry => /^latest.*\.yml$/.test(entry))) {
+    const file = path.join(dir, name)
+    const lines = fs.readFileSync(file, 'utf8').split('\n')
+    let current = null
+    let topLevel = null
+    const next = lines.map(line => {
+      const url = line.match(/^\s+- url:\s+(\S+)\s*$/)
+      if (url) {
+        current = hashes.get(path.basename(url[1])) || null
+        return line
+      }
+      const top = line.match(/^path:\s+(\S+)\s*$/)
+      if (top) {
+        current = null
+        topLevel = hashes.get(path.basename(top[1])) || null
+        return line
+      }
+      if (current) {
+        if (/^\s+sha512:\s+/.test(line)) return line.replace(/sha512:\s+\S+/, `sha512: ${current.sha512}`)
+        if (/^\s+size:\s+/.test(line)) return line.replace(/size:\s+\S+/, `size: ${current.size}`)
+        if (current.blockMapSize && /^\s+blockMapSize:\s+/.test(line)) {
+          return line.replace(/blockMapSize:\s+\S+/, `blockMapSize: ${current.blockMapSize}`)
+        }
+      }
+      if (topLevel && /^sha512:\s+/.test(line)) return `sha512: ${topLevel.sha512}`
+      return line
+    })
+    fs.writeFileSync(file, next.join('\n'))
+  }
 }
 
 function staplePackages(dir = 'dist', env = process.env) {
@@ -73,7 +162,10 @@ function staplePackages(dir = 'dist', env = process.env) {
   if (dmgs.length !== 2) throw new Error(`Expected arm64 and x64 disk images, found ${dmgs.length}`)
   const identity = identityFrom(apps[0])
   for (const app of apps) stapleAndVerifyApp(app, teamId)
-  for (const dmg of dmgs) stapleAndVerifyDmg(dmg, identity, env)
+  withSigningKeychain(env, keychain => {
+    for (const dmg of dmgs) stapleAndVerifyDmg(dmg, identity, keychain, env)
+  })
+  refreshDiskImageMetadata(dir, dmgs)
   return { apps, dmgs, identity }
 }
 
@@ -81,4 +173,4 @@ if (require.main === module) {
   const { apps, dmgs } = staplePackages()
   console.log(`Stapled and verified ${apps.length} apps and ${dmgs.length} disk images`)
 }
-module.exports = { staplePackages }
+module.exports = { staplePackages, refreshDiskImageMetadata, decodeCertificate }

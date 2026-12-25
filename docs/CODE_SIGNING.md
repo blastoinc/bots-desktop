@@ -52,7 +52,7 @@ You need a paid Apple Developer Program membership. Only the [Account Holder](ht
    gh variable set APPLE_TEAM_ID --repo blastoinc/bots-desktop --body "YOUR_TEAM_ID"
    ```
 
-The job signs with the hardened runtime and a secure timestamp, notarizes with `notarytool` and the App Store Connect API key, then staples both the `.app` and the `.dmg`. It checks `codesign --verify --deep --strict`, `xcrun stapler validate` on each app and disk image, and `spctl --assess` on arm64 and x64. The Team ID on each app must match `APPLE_TEAM_ID`.
+The job signs with the hardened runtime and a secure timestamp, notarizes with `notarytool` and the App Store Connect API key, then staples both the `.app` and the `.dmg`. electron-builder deletes its temporary keychain when the build finishes, so the staple step imports `MACOS_CERTIFICATE_P12` again, signs each disk image, notarizes it and staples it. After stapling, the job refreshes the SHA-512, size and blockmap entries in `latest*.yml`. It checks `codesign --verify --deep --strict`, `xcrun stapler validate` on each app and disk image, and `spctl --assess` on arm64 and x64. The Team ID on each app must match `APPLE_TEAM_ID`.
 
 If notarization is refused, sign in to the developer account and accept any pending agreement. Revoke a leaked API key in App Store Connect and store a replacement.
 
@@ -127,7 +127,7 @@ If the Blasto account and Public Trust certificate profile already exist, reuse 
    | Variable | `AZURE_CERTIFICATE_PROFILE` | Certificate profile name |
    | Secret | `AZURE_SIGNER_NAME` | Optional. Exact certificate common name, without `CN=` |
 
-The job builds the app and signs the app and helper `.exe` files with `azure/artifact-signing-action`, using a SHA256 file digest, an RFC3161 timestamp from `http://timestamp.acs.microsoft.com` and a SHA256 timestamp digest. It then packages the signed app. During packaging, a hook uses the same Azure session to sign the elevation helper, uninstaller and NSIS installer. The build checks each signed file with `Get-AuthenticodeSignature`: `Status` must be `Valid`, a timestamp must be present, and the publisher must be verified. The publisher name is also stored in the app so the updater can reject installers signed by anyone else. Plan updates carefully if the certificate name ever changes.
+The job builds the app and signs the app and helper `.exe` files with `azure/artifact-signing-action`, using a SHA256 file digest, an RFC3161 timestamp from `http://timestamp.acs.microsoft.com` and a SHA256 timestamp digest. After those files are verified, the job writes the publisher name into `resources/app-update.yml` and then packages the signed app. During packaging, a hook uses the same Azure session to sign the elevation helper, uninstaller and NSIS installer. The build checks each signed file with `Get-AuthenticodeSignature`: `Status` must be `Valid`, a timestamp must be present, and the publisher must be verified. The publisher pin lets the updater reject installers signed by anyone else. Plan updates carefully if the certificate name ever changes.
 
 | Error | Check |
 | --- | --- |

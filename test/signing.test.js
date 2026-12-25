@@ -6,6 +6,8 @@ const os = require('node:os')
 const path = require('node:path')
 const { problems, required } = require('../scripts/check-signing')
 const { prepare } = require('../scripts/prepare-macos-signing')
+const { pinWindowsPublisher } = require('../scripts/pin-windows-publisher')
+const { refreshDiskImageMetadata } = require('../scripts/staple-macos')
 const { signPackages, PUBLIC_KEY, SUMS } = require('../scripts/sign-linux')
 
 const id = '00000000-0000-4000-8000-000000000000'
@@ -56,6 +58,37 @@ test('macOS notarization writes the API key for notarytool', t => {
   const key = prepare({ APPLE_API_KEY_P8: '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n' }, dir)
   assert.equal(key, path.join(dir, 'apple-api-key.p8'))
   assert.equal(fs.readFileSync(key, 'utf8'), '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n')
+})
+test('Windows prepackaged update metadata keeps the verified publisher', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-win-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dir, 'resources'))
+  const file = path.join(dir, 'resources', 'app-update.yml')
+  fs.writeFileSync(file, 'provider: github\nowner: blastoinc\nrepo: bots-desktop\n')
+  pinWindowsPublisher(dir, 'Blasto Inc')
+  assert.match(fs.readFileSync(file, 'utf8'), /publisherName:\n  - "Blasto Inc"/)
+  pinWindowsPublisher(dir, 'Blasto Inc')
+  assert.equal(fs.readFileSync(file, 'utf8').match(/publisherName:/g).length, 1)
+})
+test('macOS update metadata follows stapled disk images', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-dmg-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const dmg = path.join(dir, 'Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg')
+  fs.writeFileSync(dmg, 'disk-image')
+  fs.writeFileSync(path.join(dir, 'latest-mac.yml'), [
+    'version: 1.0.0',
+    'files:',
+    '  - url: Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg',
+    '    sha512: old',
+    '    size: 1',
+    'path: Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg',
+    'sha512: old',
+    ''
+  ].join('\n'))
+  refreshDiskImageMetadata(dir, [dmg])
+  const updated = fs.readFileSync(path.join(dir, 'latest-mac.yml'), 'utf8')
+  assert.doesNotMatch(updated, /sha512: old/)
+  assert.match(updated, /size: 10/)
 })
 test('Linux signatures verify with the exported public key', { skip: process.platform !== 'linux' }, t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-sign-'))

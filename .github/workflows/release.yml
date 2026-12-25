@@ -126,6 +126,8 @@ jobs:
         run: npm run build -- -c.forceCodeSigning=true -c.mac.notarize=true
       - name: Staple and verify the apps and disk images
         env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
           APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER_ID }}
@@ -204,6 +206,7 @@ jobs:
           }
           if ([string]::IsNullOrWhiteSpace($publisher)) { throw 'The signed Windows app has no publisher name.' }
           echo "WINDOWS_PUBLISHER_NAME=$publisher" >> $env:GITHUB_ENV
+          node scripts/pin-windows-publisher.js dist/win-unpacked "$publisher"
       # Replaces the unsigned installer, blockmap and update metadata from the first pass.
       # Packaging adds its own signed copy of the elevation helper.
       - name: Package the signed app and sign the installer

@@ -14,7 +14,7 @@ const valid = {
   darwin: {
     MACOS_CERTIFICATE_P12: 'cert', MACOS_CERTIFICATE_PASSWORD: 'password',
     APPLE_API_KEY_P8: '-----BEGIN PRIVATE KEY-----', APPLE_API_KEY_ID: 'ABCDE12345',
-    APPLE_API_ISSUER_ID: id
+    APPLE_API_ISSUER_ID: id, APPLE_TEAM_ID: 'ABCDE12345'
   },
   linux: {
     LINUX_GPG_PRIVATE_KEY: '-----BEGIN PGP PRIVATE KEY BLOCK-----',
@@ -23,7 +23,7 @@ const valid = {
   win32: {
     AZURE_SIGNING_ENDPOINT: 'https://eus.codesigning.azure.net', AZURE_SIGNING_ACCOUNT: 'account',
     AZURE_CERTIFICATE_PROFILE: 'profile', AZURE_CLIENT_ID: id, AZURE_TENANT_ID: id,
-    AZURE_SUBSCRIPTION_ID: id, AZURE_SIGNER_NAME: 'Blasto Inc'
+    AZURE_SUBSCRIPTION_ID: id
   }
 }
 
@@ -38,7 +38,7 @@ test('signing requires every credential for its platform', () => {
 })
 test('malformed signing settings are reported without their values', () => {
   const malformed = {
-    darwin: { APPLE_API_KEY_P8: 'not-a-key', APPLE_API_KEY_ID: 'short', APPLE_API_ISSUER_ID: 'issuer' },
+    darwin: { APPLE_API_KEY_P8: 'not-a-key', APPLE_API_KEY_ID: 'short', APPLE_API_ISSUER_ID: 'issuer', APPLE_TEAM_ID: 'short' },
     linux: { LINUX_GPG_PRIVATE_KEY: '-----BEGIN PGP PUBLIC KEY BLOCK-----', LINUX_GPG_FINGERPRINT: 'abcd' },
     win32: { AZURE_SIGNING_ENDPOINT: 'http://eus.codesigning.azure.net', AZURE_CLIENT_ID: 'client' }
   }
@@ -47,6 +47,8 @@ test('malformed signing settings are reported without their values', () => {
       Object.keys(values).map(name => `${name} is malformed`))
   }
   assert.deepEqual(problems('linux', { ...valid.linux, LINUX_GPG_FINGERPRINT: fingerprint.toLowerCase() }), [])
+  assert.deepEqual(problems('win32', valid.win32), [])
+  assert.deepEqual(problems('win32', { ...valid.win32, AZURE_SIGNER_NAME: 'Blasto Inc' }), [])
 })
 test('macOS notarization writes the API key for notarytool', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-mac-'))

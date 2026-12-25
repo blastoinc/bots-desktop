@@ -3,14 +3,14 @@
 ## Prepare
 
 1. Review the GitHub Actions CI run and update the version in package.json. Keep the application ID stable so installed clients can find updates.
-2. Run the Release workflow manually. Each runner installs dependencies with Node 22, checks syntax, runs tests and builds packages. Download the per-OS artifacts. A manual run never uploads to Releases, even on a tag.
-3. Configure [package signing](SIGNING.md) and run the workflow again from `main` with **sign** checked. Restrict tag creation and workflow changes to trusted maintainers. Keep signing material out of source control and logs.
+2. Open a pull request that changes packaging files to build unsigned packages. Each runner installs dependencies with Node 22, checks syntax, runs tests and builds packages. Download the per-OS artifacts.
+3. Configure [package signing](CODE_SIGNING.md) and run the Release workflow from `main`. A manual run always signs, never uploads to Releases, and fails if a credential is missing. Restrict tag creation and workflow changes to trusted maintainers. Keep signing material out of source control and logs.
 
-Pull requests that change packaging files also build unsigned packages on all three platforms. Tag releases always sign and fail if a credential is missing.
+Pull requests that change packaging files also build unsigned packages on all three platforms. Tag releases and manual Release runs always sign and fail if a credential is missing.
 
 | Target | Outputs | With signing on |
 | --- | --- | --- |
-| macOS | arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. Review the JIT entitlement in build/entitlements.mac.plist with each Electron upgrade. | Developer ID Application signature with the hardened runtime, notarized with `notarytool` and stapled |
+| macOS | arm64 and x64 DMGs and ZIPs. Keep ZIPs for updates. Review the JIT entitlement in build/entitlements.mac.plist with each Electron upgrade. | Developer ID Application signature with the hardened runtime, notarized with `notarytool` and stapled on both the `.app` and the `.dmg` |
 | Windows | x64 NSIS installer | App, elevation helper, uninstaller and installer signed with Azure Artifact Signing |
 | Linux | x64 AppImage and Debian packages. AppImage users need executable permissions and desktop integration for protocol registration. Replace Debian packages via the system package manager. | Detached GPG `.asc` signature per package, `SHA256SUMS`, `SHA256SUMS.asc` and `blasto-release-key.asc` |
 
@@ -45,7 +45,7 @@ The recommended path is a public, read-only Cloudflare R2 bucket on `downloads.b
 
 4. Never replace a versioned file after publication. Ship a higher version instead. Give versioned files a long cache lifetime and `latest*.yml` a short one.
 5. Download each file in a signed-out browser and check its signature again.
-6. In the blastoinc/website repository, add English and Spanish download links to the Bots page. Label the two Mac builds Apple silicon and Intel. Show the Linux key fingerprint and [verification commands](SIGNING.md#linux-gpg).
+6. In the blastoinc/website repository, add English and Spanish download links to the Bots page. Label the two Mac builds Apple silicon and Intel. Show the Linux key fingerprint and [verification commands](CODE_SIGNING.md#linux-gpg).
 7. Publish the draft in this repository as the internal record of what shipped.
 
 Anyone with a link can download the installers. Access to a workspace still requires sign-in. Packages hold only compiled output. `npm run build` bundles and minifies `src/` into `dist-app/`, and `scripts/verify-compiled.js` blocks the upload if an `app.asar` contains raw source, source maps, tests, specs or `node_modules`. Keep credentials out of the packages.

@@ -6,7 +6,8 @@ const required = {
     MACOS_CERTIFICATE_PASSWORD: filled,
     APPLE_API_KEY_P8: /-----BEGIN (?:EC )?PRIVATE KEY-----/,
     APPLE_API_KEY_ID: /^[A-Z0-9]{10}$/,
-    APPLE_API_ISSUER_ID: guid
+    APPLE_API_ISSUER_ID: guid,
+    APPLE_TEAM_ID: /^[A-Z0-9]{10}$/
   },
   linux: {
     LINUX_GPG_PRIVATE_KEY: /-----BEGIN PGP PRIVATE KEY BLOCK-----/,
@@ -19,8 +20,7 @@ const required = {
     AZURE_CERTIFICATE_PROFILE: filled,
     AZURE_CLIENT_ID: guid,
     AZURE_TENANT_ID: guid,
-    AZURE_SUBSCRIPTION_ID: guid,
-    AZURE_SIGNER_NAME: filled
+    AZURE_SUBSCRIPTION_ID: guid
   }
 }
 
@@ -40,7 +40,7 @@ function problems(platform, env) {
 
 if (require.main === module) {
   const found = problems(process.platform, process.env)
-  for (const problem of found) console.error(`::error::${problem}. See docs/SIGNING.md`)
+  for (const problem of found) console.error(`::error::${problem}. See docs/CODE_SIGNING.md`)
   if (found.length) process.exit(1)
   console.log('Signing settings are present')
 }

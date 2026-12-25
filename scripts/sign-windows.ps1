@@ -30,6 +30,10 @@ if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
 }
 $name = $signature.SignerCertificate.GetNameInfo(
     [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
-if ([string]::IsNullOrWhiteSpace($env:AZURE_SIGNER_NAME) -or $name -cne $env:AZURE_SIGNER_NAME) {
+if ([string]::IsNullOrWhiteSpace($name)) {
+    throw "The signed binary $Path has no publisher name."
+}
+if (-not [string]::IsNullOrWhiteSpace($env:AZURE_SIGNER_NAME) -and $name -cne $env:AZURE_SIGNER_NAME) {
     throw "The certificate name on $Path differs from AZURE_SIGNER_NAME."
 }
+Write-Output $name

@@ -15,18 +15,19 @@ function paintTheme(value) {
   })
 }
 
-function setBusy(button, busy) {
-  if (!button) return
-  if (busy) button.setAttribute('data-state', 'busy')
-  else button.removeAttribute('data-state')
-  button.disabled = !!busy
+// Only one of the status line and the error is shown at a time.
+function setStatus(text = '', state = '') {
+  statusLine.textContent = text
+  statusLine.dataset.state = state
+  errorBox.hidden = true
 }
 
-function showError(message, retry) {
-  errorBox.hidden = !message
-  errorBox.querySelector('.action-error-message').textContent = message || ''
-  lastAction = retry || null
-  statusLine.dataset.state = message ? 'error' : ''
+function showError(message, retry = null) {
+  setStatus()
+  $('.action-error-message').textContent = message
+  $('#retry').hidden = !retry
+  lastAction = retry
+  errorBox.hidden = false
 }
 
 function render(data) {
@@ -35,33 +36,44 @@ function render(data) {
   document.querySelectorAll('[data-text]').forEach(node => {
     node.textContent = strings[node.dataset.text]
   })
-  $('aside').hidden = !data.safe
-  $('h1').textContent = strings[data.mode]
-  $('#hint').textContent = data.mode === 'offline' ? strings.failed : strings.intro
-  $('#connect').textContent = data.safe || data.mode === 'offline' ? strings.retry : strings.connect
+  const hint = data.safe ? strings.warning : data.mode === 'offline' ? strings.failed : ''
+  $('h1').textContent = data.safe ? strings.safe : strings[data.mode]
+  $('#hint').textContent = hint
+  $('#hint').hidden = !hint
+  $('#reset').hidden = !data.safe
+  $('#connect').textContent = hint ? strings.retry : strings.connect
   $('#language').value = data.preference
   paintTheme(data.theme_preference || data.theme || 'system')
-  statusLine.textContent = ''
-  statusLine.dataset.state = ''
-  showError('')
+  setStatus()
   revision++
 }
 
 async function savePreferences() {
   const current = ++revision
-  statusLine.dataset.state = ''
-  statusLine.textContent = strings.saving
-  showError('')
+  setStatus(strings.saving, 'busy')
   try {
     const data = await api.preferences({ language: $('#language').value, theme_preference: themePreference })
     if (revision !== current) return
     render(data)
-    statusLine.dataset.state = data.synced === false ? '' : 'saved'
-    statusLine.textContent = data.synced === false ? strings.themeLocal : strings.themeSaved
+    if (data.synced === false) setStatus(strings.themeLocal)
+    else setStatus(strings.themeSaved, 'done')
   } catch {
-    if (revision !== current) return
-    statusLine.textContent = ''
-    showError(strings.themeFailed, savePreferences)
+    if (revision === current) showError(strings.themeFailed, savePreferences)
+  }
+}
+
+/** Runs one workspace action. Editing the address meanwhile discards its result. */
+async function run(button, message, action) {
+  const current = ++revision
+  button.disabled = true
+  setStatus(message, 'busy')
+  try {
+    const finish = await action($('#url').value.trim())
+    if (revision === current) finish()
+  } catch {
+    if (revision === current) showError(strings.failed)
+  } finally {
+    button.disabled = false
   }
 }
 
@@ -74,7 +86,7 @@ api.settings().then(data => {
   $('main').hidden = false
 })
 $('#language').onchange = savePreferences
-document.querySelector('.theme-segmented').onclick = event => {
+$('.theme-segmented').onclick = event => {
   const choice = event.target.closest('[data-theme-choice]')
   if (!choice || choice.dataset.themeChoice === themePreference) return
   paintTheme(choice.dataset.themeChoice)
@@ -82,56 +94,18 @@ document.querySelector('.theme-segmented').onclick = event => {
 }
 $('#url').oninput = () => {
   revision++
-  statusLine.textContent = ''
-  showError('')
+  setStatus()
 }
 $('#reset').onclick = () => api.reset()
 $('#retry').onclick = () => lastAction?.()
-$('#check').onclick = async () => {
-  const current = ++revision
-  const button = $('#check')
-  setBusy(button, true)
-  statusLine.dataset.state = ''
-  statusLine.textContent = strings.checking
-  showError('')
-  try {
-    const result = await api.check($('#url').value.trim())
-    if (revision !== current) return
-    const failed = result.message === strings.failed
-    button.dataset.state = failed ? 'error' : 'success'
-    statusLine.dataset.state = failed ? 'error' : 'saved'
-    statusLine.textContent = result.message
-    if (failed) showError(result.message, () => $('#check').click())
-  } catch {
-    if (revision !== current) return
-    button.dataset.state = 'error'
-    statusLine.textContent = ''
-    showError(strings.failed, () => $('#check').click())
-  } finally {
-    if (revision === current) button.disabled = false
-  }
-}
-$('form').onsubmit = async event => {
+$('#check').onclick = () => run($('#check'), strings.checking, async url => {
+  const { ok, message } = await api.check(url)
+  return () => ok ? setStatus(message, 'done') : showError(message)
+})
+$('form').onsubmit = event => {
   event.preventDefault()
-  const current = ++revision
-  const button = $('#connect')
-  setBusy(button, true)
-  statusLine.dataset.state = ''
-  statusLine.textContent = strings.connecting
-  showError('')
-  try {
-    if (!await api.connect($('#url').value.trim())) {
-      if (revision !== current) return
-      button.dataset.state = 'error'
-      statusLine.textContent = ''
-      showError(strings.invalid, () => $('form').requestSubmit())
-    }
-  } catch {
-    if (revision !== current) return
-    button.dataset.state = 'error'
-    statusLine.textContent = ''
-    showError(strings.failed, () => $('form').requestSubmit())
-  } finally {
-    if (revision === current) setBusy(button, false)
-  }
+  return run($('#connect'), strings.connecting, async url => {
+    const connected = await api.connect(url)
+    return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid)
+  })
 }

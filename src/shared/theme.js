@@ -1,5 +1,35 @@
 const values = ['system', 'light', 'dark']
-const canvas = { light: '#F8F7FC', dark: '#141318' }
+
+// Warm Light and Focused Dark. Keep these in step with src/renderer/tokens.css.
+const palettes = {
+  light: {
+    bg: '#faf9f5',
+    side: '#f4f2ea',
+    raise: '#ffffff',
+    bubble: '#efece2',
+    ink: '#1f1e1d',
+    mute: '#69665f',
+    line: 'rgba(31,30,29,.1)',
+    'line-2': 'rgba(31,30,29,.16)',
+    hover: 'rgba(31,30,29,.05)',
+    on: 'rgba(31,30,29,.075)',
+    accent: '#c6613f'
+  },
+  dark: {
+    bg: '#262624',
+    side: '#1f1e1d',
+    raise: '#30302d',
+    bubble: '#363532',
+    ink: '#eeece4',
+    soft: '#d2cfc5',
+    mute: '#a5a298',
+    line: 'rgba(238,236,228,.09)',
+    'line-2': 'rgba(238,236,228,.15)',
+    hover: 'rgba(238,236,228,.06)',
+    on: 'rgba(238,236,228,.09)',
+    accent: '#d97757'
+  }
+}
 
 function preference(value) {
   return values.includes(value) ? value : null
@@ -16,7 +46,7 @@ function resolved(themePreference, dark) {
 }
 
 function canvasColor(themePreference, dark) {
-  return canvas[resolved(themePreference, dark)]
+  return palettes[resolved(themePreference, dark)].bg
 }
 
 function argument(themePreference) {
@@ -38,4 +68,4 @@ function payload(theme, themePreference) {
   }
 }
 
-module.exports = { values, canvas, preference, choose, resolved, canvasColor, argument, fromArgv, payload }
+module.exports = { values, palettes, preference, choose, resolved, canvasColor, argument, fromArgv, payload }

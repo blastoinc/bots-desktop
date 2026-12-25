@@ -75,7 +75,7 @@ test('loopback validates route and state before delivering once', async t => {
   }
   const response = await fetch(server.redirectUri + '?code=a&state=abc')
   assert.equal(response.status, 200)
-  assert.match(await response.text(), /Respuesta recibida/)
+  assert.match(await response.text(), /Vuelva a Blasto Bots Desktop/)
   assert.deepEqual(received, [{ state: 'abc', code: 'a' }])
 })
 

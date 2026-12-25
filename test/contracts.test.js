@@ -28,7 +28,7 @@ test('nonempty translation and placeholder parity', () => {
   }
   assert.equal(translate('es', 'active', { count: 2 }), 'Bots activos · 2')
 })
-test('Spanish copy uses formal usted and reserves em dashes for missing values', () => {
+test('Spanish copy uses formal usted', () => {
   const informal = [
     'tú|tu|tus|ti|te|contigo|tuy[oa]s?',
     'puedes|quieres|tienes|decides|necesitas|debes|sabes|haces|eliges|cambias|cambiáis|suscribes',
@@ -52,8 +52,18 @@ test('Spanish copy uses formal usted and reserves em dashes for missing values',
       assert.doesNotMatch(clause.trim(), command, key)
       assert.doesNotMatch(clause.trim(), ambiguousCommand, key)
     }
-    assert.doesNotMatch(text.replace(/(?:^|·)\s*—\s*$/u, ''), /—/u, key)
   }
+})
+test('user-facing copy, specs, docs and source have no em dashes', () => {
+  function visit(dir) {
+    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, item.name)
+      if (item.isDirectory()) visit(file)
+      else assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\u2014|\\u2014|&mdash;|&#8212;/, file)
+    }
+  }
+  for (const dir of ['src', 'spec', 'docs']) visit(dir)
+  assert.doesNotMatch(fs.readFileSync('README.md', 'utf8'), /\u2014/)
 })
 test('service and packaging identity', () => {
   assert.equal(service.version, 5)

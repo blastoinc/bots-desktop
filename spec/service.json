@@ -35,8 +35,8 @@
       "setting": "theme_preference",
       "values": ["system", "light", "dark"],
       "default": "system",
-      "light": "06-iridescent-horizon",
-      "dark": "03-dusk-atelier",
+      "light": "warm-light",
+      "dark": "focused-dark",
       "cache": "settings.json",
       "profile": "/api/profile/theme",
       "resolution": ["theme_preference", "operating system", "light"]

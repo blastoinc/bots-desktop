@@ -22,13 +22,15 @@ function paintFind(dialog) {
   const dark = document.documentElement?.dataset.theme === 'dark' ||
     (document.documentElement?.dataset.theme !== 'light' &&
       typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
-  const ink = dark ? '#F6F5FA' : '#161529'
-  const surface = dark ? '#262530' : '#FFFFFF'
-  const line = dark ? '#3F3C50' : '#CDC8E8'
-  const muted = dark ? '#A4A1B5' : '#5B587A'
-  dialog.style.cssText = `padding:16px;border:1px solid ${line};border-radius:20px;background:${surface};color:${ink};box-shadow:0 8px 20px rgba(76,58,158,.10),0 28px 64px rgba(76,58,158,.16);font:14px/1.5 Geist,Inter,system-ui,sans-serif`
+  // A sandboxed preload cannot load src/shared/theme.js, so these repeat its palettes.
+  const ink = dark ? '#eeece4' : '#1f1e1d'
+  const surface = dark ? '#30302d' : '#ffffff'
+  const line = dark ? 'rgba(238,236,228,.15)' : 'rgba(31,30,29,.16)'
+  const shadow = dark ? '0 12px 40px rgba(0,0,0,.35)' : '0 8px 32px rgba(31,30,29,.12)'
+  dialog.style.cssText = `padding:8px;border:1px solid ${line};border-radius:14px;background:${surface};color:${ink};box-shadow:${shadow};font:14px/1.5 Geist,Inter,system-ui,sans-serif`
   for (const node of dialog.querySelectorAll('input,button')) {
-    node.style.cssText = `min-height:40px;margin:4px;padding:8px 12px;border:1px solid ${line};border-radius:${node.tagName === 'INPUT' ? '10px' : '11px'};background:${surface};color:${node.tagName === 'INPUT' ? ink : muted};font:inherit`
+    const border = node.tagName === 'INPUT' ? `1px solid ${line}` : '0'
+    node.style.cssText = `min-height:36px;margin:2px;padding:0 12px;border:${border};border-radius:10px;background:transparent;color:${ink};font:inherit`
   }
 }
 

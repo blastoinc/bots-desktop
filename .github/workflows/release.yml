@@ -10,11 +10,6 @@ on:
       - package.json
       - scripts/**
   workflow_dispatch:
-    inputs:
-      sign:
-        description: Sign the packages. The run fails if a signing credential is missing.
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -32,7 +27,8 @@ jobs:
         id: option
         shell: bash
         env:
-          SIGN: ${{ inputs.sign || github.event_name == 'push' }}
+          # Pull requests stay unsigned. Tag pushes and manual Release runs always sign.
+          SIGN: ${{ github.event_name != 'pull_request' }}
         run: |
           if [[ "$SIGN" == true ]]; then
             if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/tags/v* ]]; then
@@ -95,7 +91,6 @@ jobs:
     name: Signed macOS packages
     needs: plan
     if: needs.plan.outputs.sign == 'true'
-    environment: desktop-signing
     runs-on: macos-latest
     steps:
       - *checkout
@@ -105,8 +100,9 @@ jobs:
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID || secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID || secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: node scripts/check-signing.js
       - *install
       - *syntax
@@ -116,45 +112,28 @@ jobs:
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID || secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID || secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: node scripts/prepare-macos-signing.js
       - name: Build, sign and notarize
         env:
           CSC_LINK: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
-          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID || secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER_ID || secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER_ID }}
         run: npm run build -- -c.forceCodeSigning=true -c.mac.notarize=true
-      - name: Verify signatures and notarization
-        shell: bash
-        run: |
-          shopt -s nullglob
-          apps=(dist/mac*/*.app)
-          if [[ ${#apps[@]} -ne 2 ]]; then
-            echo "::error::Expected arm64 and x64 apps, found ${#apps[@]}"
-            exit 1
-          fi
-          team=''
-          for app in "${apps[@]}"; do
-            codesign --verify --deep --strict --verbose=2 "$app"
-            details=$(codesign --display --verbose=2 "$app" 2>&1)
-            grep '^Authority=Developer ID Application: ' <<< "$details"
-            grep -E 'flags=.*runtime' <<< "$details"
-            identifier=$(awk -F= '/^TeamIdentifier=/{print $2}' <<< "$details")
-            if [[ ! "$identifier" =~ ^[A-Z0-9]{10}$ ]]; then
-              echo "::error::The signature on $app has no Team ID"
-              exit 1
-            fi
-            if [[ -n "$team" && "$team" != "$identifier" ]]; then
-              echo "::error::The signed apps use different Team IDs"
-              exit 1
-            fi
-            team=$identifier
-            spctl --assess --type execute --verbose=2 "$app"
-            xcrun stapler validate "$app"
-          done
+      - name: Staple and verify the apps and disk images
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER_ID }}
+          APPLE_API_ISSUER_ID: ${{ vars.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: node scripts/staple-macos.js
       - *compiled
       - uses: actions/upload-artifact@v4
         with:
@@ -166,7 +145,6 @@ jobs:
     name: Signed Windows packages
     needs: plan
     if: needs.plan.outputs.sign == 'true'
-    environment: desktop-signing
     permissions:
       contents: read
       id-token: write
@@ -176,12 +154,12 @@ jobs:
       - *node
       - name: Require Azure Artifact Signing settings
         env:
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
-          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE || secrets.AZURE_CERTIFICATE_PROFILE }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
         run: node scripts/check-signing.js
       - *install
@@ -190,52 +168,67 @@ jobs:
       # A full NSIS pass is needed here. electron-builder skips app-update.yml for a bare app
       # directory. The publisher name lets installed clients verify who signed an update.
       - name: Build the app
-        shell: bash
-        env:
-          AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
-        run: npm run build -- "-c.win.signtoolOptions.publisherName=$AZURE_SIGNER_NAME"
+        run: npm run build
       - name: Log in to Azure with OIDC
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
         env:
           AZURE_CORE_OUTPUT: none
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID || secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign and timestamp the app
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign and timestamp the app and helper executables
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
         with:
-          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE || secrets.AZURE_CERTIFICATE_PROFILE }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
           files-folder: ${{ github.workspace }}\dist\win-unpacked
           files-folder-filter: exe
+          files-folder-recurse: true
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
           exclude-environment-credential: true
           exclude-azure-cli-credential: false
+      - name: Verify the signed app and pin the publisher
+        shell: pwsh
+        env:
+          AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
+        run: |
+          $files = @(Get-ChildItem dist/win-unpacked -Filter *.exe -Recurse)
+          if ($files.Count -lt 1) { throw 'Expected at least the signed app executable.' }
+          $publisher = $null
+          foreach ($file in $files) {
+            $name = @(./scripts/sign-windows.ps1 -VerifyOnly -Path $file.FullName) | Select-Object -Last 1
+            if (-not $publisher) { $publisher = $name }
+            elseif ($publisher -cne $name) { throw "Signed Windows files use different publisher names." }
+          }
+          if ([string]::IsNullOrWhiteSpace($publisher)) { throw 'The signed Windows app has no publisher name.' }
+          echo "WINDOWS_PUBLISHER_NAME=$publisher" >> $env:GITHUB_ENV
+          node scripts/pin-windows-publisher.js dist/win-unpacked "$publisher"
       # Replaces the unsigned installer, blockmap and update metadata from the first pass.
       # Packaging adds its own signed copy of the elevation helper.
       - name: Package the signed app and sign the installer
         shell: bash
         env:
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT || secrets.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT || secrets.AZURE_SIGNING_ACCOUNT }}
-          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE || secrets.AZURE_CERTIFICATE_PROFILE }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_CERTIFICATE_PROFILE: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
           AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
         run: |
           rm -f dist/*.exe dist/*.blockmap dist/latest*.yml dist/win-unpacked/resources/elevate.exe
           npm run build -- --win nsis --x64 --prepackaged dist/win-unpacked \
-            -c.forceCodeSigning=true -c.win.signtoolOptions.sign=./scripts/sign-windows.js
+            -c.forceCodeSigning=true -c.win.signtoolOptions.sign=./scripts/sign-windows.js \
+            "-c.win.signtoolOptions.publisherName=$WINDOWS_PUBLISHER_NAME"
       - name: Verify trust, timestamps and publisher
         shell: pwsh
         env:
           AZURE_SIGNER_NAME: ${{ secrets.AZURE_SIGNER_NAME }}
         run: |
-          $files = @(Get-ChildItem dist/win-unpacked/*.exe, dist/*.exe)
-          if ($files.Count -ne 2) { throw "Expected the app and its installer, found $($files.Count) executables." }
-          foreach ($file in $files) { ./scripts/sign-windows.ps1 -VerifyOnly -Path $file.FullName }
+          $files = @(Get-ChildItem dist -Filter *.exe -Recurse)
+          if ($files.Count -lt 2) { throw "Expected the signed app and installer, found $($files.Count) executables." }
+          foreach ($file in $files) { ./scripts/sign-windows.ps1 -VerifyOnly -Path $file.FullName | Out-Null }
       - *compiled
       - uses: actions/upload-artifact@v4
         with:
@@ -247,7 +240,6 @@ jobs:
     name: Signed Linux packages
     needs: plan
     if: needs.plan.outputs.sign == 'true'
-    environment: desktop-signing
     runs-on: ubuntu-latest
     steps:
       - *checkout

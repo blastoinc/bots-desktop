@@ -85,9 +85,9 @@
       "fileMode": "0o600",
       "encryption": "AES-256-GCM",
       "cipherPrefix": "enc:v1",
-      "lock": "shared-accounts.json.lock, stale after 5 seconds, held for every change",
+      "lock": "shared-accounts.json.lock, stale after 5 seconds, held for every change. Wait up to 5 seconds for a key file that another app is still writing",
       "preserve": "Accounts and fields saved by other Blasto apps that this app cannot read",
-      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session. A renewal or a refused renewal changes only its own account and never undoes an account switch made in another app",
+      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session. A renewal or a refused renewal changes only its own account and never undoes an account switch made in another app. When the person switches accounts during a renewal, save the new tokens to the account they left without opening it",
       "apps": ["bots-desktop", "vibe-desktop", "pulse-desktop", "command-center-desktop", "forge-desktop", "node-desktop"]
     },
     "coreSSO": {

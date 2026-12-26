@@ -616,6 +616,7 @@ function ready() {
   sso = ssoManager({
     origin: activeOrigin, settings: read, language, request: coreRequest,
     launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(), newer: newerTokens,
+    keep(next, spent) { try { accounts.renew(spent, next) } catch {} },
     vault: {
       read: () => {
         const account = accounts.active()

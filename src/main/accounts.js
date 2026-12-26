@@ -59,6 +59,17 @@ function withLock(file, change) {
   }
 }
 
+/** Reads the key file. Another Blasto app that starts for the first time may have created it but not filled it yet. */
+function finishedKey(file) {
+  const until = Math.min(Date.now(), fs.statSync(file).mtimeMs) + 5000
+  let key = fs.readFileSync(file)
+  while (key.length < 32 && Date.now() < until) {
+    sleep(20)
+    key = fs.readFileSync(file)
+  }
+  return key
+}
+
 function loadKey(dir) {
   ensureDir(dir)
   const file = path.join(dir, 'shared-accounts.key')
@@ -75,7 +86,7 @@ function loadKey(dir) {
     return key
   } catch (error) {
     if (error.code !== 'EEXIST') throw error
-    const existing = fs.readFileSync(file)
+    const existing = finishedKey(file)
     if (existing.length !== 32) throw new Error('Invalid shared accounts key')
     return existing
   }
@@ -292,6 +303,20 @@ function createSharedAccounts(file = sharedAccountsPath()) {
     return next
   }
 
+  /** Saves tokens renewed for an account that is no longer open. Skips one that was removed or already has other tokens. */
+  function renew(spent, session) {
+    return mutate(() => {
+      const account = state.accounts.find(item => spent && item.tokens.refreshToken === spent)
+      if (!account) return null
+      account.tokens = {
+        ...account.tokens, accessToken: session.access, refreshToken: session.refresh, expiresAt: session.expires,
+        ...(session.idToken && { idToken: session.idToken })
+      }
+      account.clientId = session.clientId
+      return account
+    })
+  }
+
   function activate(id) {
     return mutate(() => {
       const account = state.accounts.find(item => item.id === id)
@@ -335,7 +360,7 @@ function createSharedAccounts(file = sharedAccountsPath()) {
   }
 
   load()
-  return { path: file, dir, load, snapshot, active, find, upsert, activate, remove, clear, watch, publicAccount }
+  return { path: file, dir, load, snapshot, active, find, upsert, renew, activate, remove, clear, watch, publicAccount }
 }
 
 module.exports = {

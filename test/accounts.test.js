@@ -8,14 +8,21 @@ const { normalizeBlastoUrl } = require('../src/main/security')
 const service = require('../spec/service.json')
 
 test('shared account paths follow the OS Blasto directory and the test override', () => {
-  assert.equal(sharedAccountsPath({ BLASTO_SHARED_ACCOUNTS_PATH: '/tmp/custom.json' }), '/tmp/custom.json')
-  assert.equal(sharedAccountsPath({}, 'darwin', '/Users/chris'),
-    '/Users/chris/Library/Application Support/Blasto/shared-accounts.json')
-  assert.equal(sharedAccountsPath({ APPDATA: path.join('C:', 'Users', 'chris', 'AppData', 'Roaming') }, 'win32', path.join('C:', 'Users', 'chris')),
-    path.join('C:', 'Users', 'chris', 'AppData', 'Roaming', 'Blasto', 'shared-accounts.json'))
-  assert.equal(sharedAccountsPath({ XDG_CONFIG_HOME: '/tmp/xdg' }, 'linux', '/home/chris'),
-    '/tmp/xdg/Blasto/shared-accounts.json')
-  assert.equal(sharedAccountsPath({}, 'linux', '/home/chris'), '/home/chris/.config/Blasto/shared-accounts.json')
+  const override = path.join('/tmp', 'custom.json')
+  assert.equal(sharedAccountsPath({ BLASTO_SHARED_ACCOUNTS_PATH: override }), override)
+  const darwinHome = path.join('/Users', 'chris')
+  assert.equal(sharedAccountsPath({}, 'darwin', darwinHome),
+    path.join(darwinHome, 'Library', 'Application Support', 'Blasto', 'shared-accounts.json'))
+  const winHome = path.join('C:', 'Users', 'chris')
+  const appData = path.join(winHome, 'AppData', 'Roaming')
+  assert.equal(sharedAccountsPath({ APPDATA: appData }, 'win32', winHome),
+    path.join(appData, 'Blasto', 'shared-accounts.json'))
+  const linuxHome = path.join('/home', 'chris')
+  const xdg = path.join('/tmp', 'xdg')
+  assert.equal(sharedAccountsPath({ XDG_CONFIG_HOME: xdg }, 'linux', linuxHome),
+    path.join(xdg, 'Blasto', 'shared-accounts.json'))
+  assert.equal(sharedAccountsPath({}, 'linux', linuxHome),
+    path.join(linuxHome, '.config', 'Blasto', 'shared-accounts.json'))
   assert.equal(service.webParity.sharedAccounts.schemaVersion, 1)
 })
 
@@ -49,9 +56,11 @@ test('shared accounts encrypt tokens, persist schema v1 and switch the active ac
   assert.equal(disk.accounts.length, 2)
   assert.match(disk.accounts[0].tokens.accessToken, /^enc:v1:/)
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /access-one|refresh-one|id-one|access-two/)
-  assert.equal(fs.statSync(dir).mode & 0o777, 0o700)
-  assert.equal(fs.statSync(file).mode & 0o777, 0o600)
-  assert.equal(fs.statSync(path.join(dir, 'shared-accounts.key')).mode & 0o777, 0o600)
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(dir).mode & 0o777, 0o700)
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    assert.equal(fs.statSync(path.join(dir, 'shared-accounts.key')).mode & 0o777, 0o600)
+  }
   const reloaded = createSharedAccounts(file)
   assert.equal(reloaded.active().email, 'grace@other.test')
   assert.equal(reloaded.active().tokens.accessToken, 'access-two')

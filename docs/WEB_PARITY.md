@@ -8,13 +8,10 @@ The View menu and tray share these destinations. Use Cmd on macOS and Ctrl elsew
 
 | Shortcut | Deep link | Web view and capabilities | Desktop support |
 | --- | --- | --- | --- |
-| Cmd/Ctrl+7 | `blasto-bots://home` | `/` for DMs, visible handoffs, operations, planning and learned context | Shared login, history, find and zoom |
+| Cmd/Ctrl+2 | `blasto-bots://home` | `/` for DMs, visible handoffs, operations, planning and learned context | Shared login, history, find and zoom |
 | Cmd/Ctrl+1 | `blasto-bots://bots` | `/bots`, active bots at `/api/bots`, icon upload at `/api/bots/{id}/icon` and generation at `/api/icons/generate` | Tray counts, native file picker and bot links |
-| Cmd/Ctrl+2 | `blasto-bots://rooms` | `/rooms` and `/api/rooms` for collaboration and voice | Room links, microphone consent and voice_ws |
-| Cmd/Ctrl+3 | `blasto-bots://approvals` | `/approvals` | Tray count and native notifications open review only |
-| Cmd/Ctrl+4 | `blasto-bots://remote` | `/remote`, `/api/remote-sessions` and `/api/browser/sessions` | Live handoff via popOut(id), focusRemote(id) or same-origin popup at /remote/id |
-| Cmd/Ctrl+5 | `blasto-bots://connectors` | `/connectors`, Core Secrets at `/api/secrets` and `/api/connectors/1password` | Web app handles secret values and connector authorization |
-| Cmd/Ctrl+6 | `blasto-bots://workspace/settings` | `/settings` | Cmd/Ctrl+, and `blasto-bots://settings` still open local preferences |
+
+The View menu and tray list Bots and workspace home, matching the default chat view. Cmd/Ctrl+, and `blasto-bots://settings` open local preferences. Tray counts and native notifications open an approval for review only. Live remote sessions open through popOut(id), focusRemote(id) or a same-origin popup at `/remote/id`. The workspace still serves `/api/rooms`, `/api/remote-sessions`, `/api/browser/sessions`, `/api/secrets` and `/api/connectors/1password`.
 
 The app also accepts bot, room, approval and remote links with a single ID as described in the README.
 

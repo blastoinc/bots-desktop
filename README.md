@@ -10,12 +10,7 @@ Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-sign
 | --- | --- |
 | Workspace settings, language and appearance | Cmd/Ctrl + , |
 | Bots | Cmd/Ctrl + 1 |
-| Rooms | Cmd/Ctrl + 2 |
-| Approvals | Cmd/Ctrl + 3 |
-| Remote browser and desktop | Cmd/Ctrl + 4 |
-| Connectors and secrets | Cmd/Ctrl + 5 |
-| Web settings | Cmd/Ctrl + 6 |
-| Workspace home | Cmd/Ctrl + 7 |
+| Workspace home | Cmd/Ctrl + 2 |
 | Find in page | Cmd/Ctrl + F |
 | Back and forward | Cmd/Ctrl + [ and ] |
 | Documentation | F1 |

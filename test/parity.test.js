@@ -186,8 +186,11 @@ for (const language of ['en', 'es']) {
 
 test('web routes and local preferences remain distinct', () => {
   const service = require('../spec/service.json')
-  const links = ['home', 'bots', 'rooms', 'approvals', 'remote', 'connectors', 'workspace/settings']
+  const links = ['home', 'bots']
   assert.deepEqual(links.map(link => parse('blasto-bots://' + link).path), service.webParity.views)
+  for (const link of ['rooms', 'approvals', 'remote', 'connectors', 'workspace/settings']) {
+    assert.equal(parse('blasto-bots://' + link), null)
+  }
   assert.deepEqual(parse('blasto-bots://settings'), { kind: 'settings' })
   assert.equal(require('../src/main/session').partition, service.webParity.partition)
 })

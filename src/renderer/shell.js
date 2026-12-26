@@ -6,6 +6,9 @@ let strings
 let revision = 0
 let themePreference = 'system'
 let lastAction = null
+let moreOpen = false
+let qrTimer
+let qrPoll
 
 function paintTheme(value) {
   themePreference = value
@@ -15,7 +18,6 @@ function paintTheme(value) {
   })
 }
 
-// Only one of the status line and the error is shown at a time.
 function setStatus(text = '', state = '') {
   statusLine.textContent = text
   statusLine.dataset.state = state
@@ -30,6 +32,66 @@ function showError(message, retry = null) {
   errorBox.hidden = false
 }
 
+function paintMore() {
+  $('#advanced').hidden = !moreOpen
+  $('#more').setAttribute('aria-expanded', moreOpen)
+}
+
+function stopQr() {
+  clearInterval(qrTimer)
+  clearTimeout(qrPoll)
+  qrTimer = qrPoll = null
+}
+
+function paintQr(svg) {
+  const image = $('#qr-image')
+  image.replaceChildren()
+  if (!svg) return
+  const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
+  image.append(parsed.documentElement)
+}
+
+function countdown(expiresAt) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  const minutes = Math.floor(left / 60)
+  const seconds = String(left % 60).padStart(2, '0')
+  $('#qr-wait').textContent = left ? strings.qrExpires.replace('{{time}}', minutes + ':' + seconds) : strings.qrExpired
+  return left
+}
+
+async function pollQr(expiresAt) {
+  if (!countdown(expiresAt)) return
+  try {
+    const result = await api.qrStatus()
+    if (result?.ok && result.signedIn) return setStatus(strings.connecting, 'busy')
+    if (result?.status === 'expired' || result?.status === 'denied') {
+      $('#qr-wait').textContent = strings.qrExpired
+      return
+    }
+  } catch {}
+  qrPoll = setTimeout(() => pollQr(expiresAt), 1500)
+}
+
+async function startQr() {
+  stopQr()
+  const current = ++revision
+  setStatus(strings.connecting, 'busy')
+  try {
+    const result = await api.qrStart($('#url').value.trim())
+    if (revision !== current) return
+    if (!result?.ok) return showError(result?.message || strings.qrFailed, startQr)
+    $('#login').hidden = true
+    $('#qr-panel').hidden = false
+    paintQr(result.svg)
+    setStatus()
+    countdown(result.expiresAt)
+    qrTimer = setInterval(() => countdown(result.expiresAt), 1000)
+    pollQr(result.expiresAt)
+  } catch {
+    if (revision === current) showError(strings.qrFailed, startQr)
+  }
+}
+
 function render(data) {
   strings = data.strings
   document.documentElement.lang = data.language
@@ -41,9 +103,10 @@ function render(data) {
   $('#hint').textContent = hint
   $('#hint').hidden = !hint
   $('#reset').hidden = !data.safe
-  $('#connect').textContent = hint ? strings.retry : strings.connect
+  $('#connect').textContent = strings.ssoSignIn
   $('#language').value = data.preference
   paintTheme(data.theme_preference || data.theme || 'system')
+  paintMore()
   setStatus()
   revision++
 }
@@ -62,7 +125,6 @@ async function savePreferences() {
   }
 }
 
-/** Runs one workspace action. Editing the address meanwhile discards its result. */
 async function run(button, message, action) {
   const current = ++revision
   button.disabled = true
@@ -71,7 +133,7 @@ async function run(button, message, action) {
     const finish = await action($('#url').value.trim())
     if (revision === current) finish()
   } catch {
-    if (revision === current) showError(strings.failed)
+    if (revision === current) showError(strings.failed, () => run(button, message, action))
   } finally {
     button.disabled = false
   }
@@ -81,7 +143,7 @@ api.onLocaleChanged(() => api.settings().then(render))
 api.onThemeChanged(detail => paintTheme(detail.theme_preference || detail.source || 'system'))
 api.settings().then(data => {
   render(data)
-  $('#url').value = data.workspaceUrl
+  $('#url').value = data.lastBlastoUrl || data.workspaceUrl || ''
   for (const url of data.recentWorkspaces) $('#recent').append(new Option(url, url))
   $('main').hidden = false
 })
@@ -98,14 +160,47 @@ $('#url').oninput = () => {
 }
 $('#reset').onclick = () => api.reset()
 $('#retry').onclick = () => lastAction?.()
+$('#more').onclick = () => {
+  moreOpen = !moreOpen
+  paintMore()
+}
 $('#check').onclick = () => run($('#check'), strings.checking, async url => {
   const { ok, message } = await api.check(url)
-  return () => ok ? setStatus(message, 'done') : showError(message)
+  return () => ok ? setStatus(message, 'done') : showError(message, () => $('#check').onclick())
 })
-$('form').onsubmit = event => {
+$('#workspace').onclick = () => run($('#workspace'), strings.connecting, async url => {
+  const connected = await api.connect(url)
+  return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid, () => $('#workspace').onclick())
+})
+$('#qr').onclick = startQr
+$('#qr-refresh').onclick = startQr
+$('#qr-cancel').onclick = () => {
+  stopQr()
+  api.qrCancel()
+  $('#qr-panel').hidden = true
+  $('#login').hidden = false
+  paintQr()
+}
+$('#core-form').onsubmit = event => {
   event.preventDefault()
   return run($('#connect'), strings.connecting, async url => {
-    const connected = await api.connect(url)
-    return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid)
+    const result = await api.signIn(url)
+    return () => {
+      if (result?.ok) return setStatus(strings.connecting, 'busy')
+      showError(result?.message || strings.ssoFailed, () => $('#core-form').onsubmit({ preventDefault() {} }))
+    }
+  })
+}
+$('#password-form').onsubmit = event => {
+  event.preventDefault()
+  return run($('#password-submit'), strings.connecting, async url => {
+    const result = await api.passwordSignIn({
+      url, username: $('#username').value.trim(), password: $('#password').value
+    })
+    $('#password').value = ''
+    return () => {
+      if (result?.ok) return setStatus(strings.connecting, 'busy')
+      showError(result?.message || strings.passwordFailed, () => $('#password-form').onsubmit({ preventDefault() {} }))
+    }
   })
 }

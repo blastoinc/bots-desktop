@@ -1,13 +1,16 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { workspace, trusted, external, preferences, guard, shellURL } = require('../src/main/security')
+const { workspace, trusted, external, preferences, guard, shellURL, normalizeBlastoUrl, workspaceOrigin } = require('../src/main/security')
 const { parse, register } = require('../src/main/deep-links')
 const origin = 'https://bots.blasto.dev'
 
 test('workspace accepts only credential-free HTTPS origins', () => {
   assert.equal(workspace('https://EXAMPLE.com:443/'), 'https://example.com')
   assert.equal(workspace('https://example.com:123'), 'https://example.com:123')
+  assert.equal(normalizeBlastoUrl('tenant.test'), 'https://tenant.test')
+  assert.equal(workspaceOrigin('http://localhost:8080'), 'http://localhost:8080')
+  assert.equal(workspaceOrigin('http://example.com'), null)
   for (const invalid of [null, 'http://host', 'https://host/path', 'https://host?x', 'https://host#x',
     'https://me@host', 'https://host\\evil', 'file:///tmp', 'https://%']) assert.equal(workspace(invalid), null)
   assert.ok(trusted(origin + '/bots', origin))

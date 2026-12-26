@@ -3,7 +3,7 @@ function trayMenu({ t, go, focus, settings, language, change, quit }, origin, st
   const line = label => ({ label, enabled: false })
   return [
     { label: t('open'), click: focus },
-    line(new URL(origin).host),
+    line(origin ? new URL(origin).host : t('welcome')),
     line(t(status.online == null ? 'checking' : status.online ? 'online' : 'offline')),
     ...['active', 'pending'].map(key => line(t(key, { count: status[key] ?? '…' }))),
     { type: 'separator' }, ...jumps(t, go),

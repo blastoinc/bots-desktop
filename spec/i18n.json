@@ -13,7 +13,7 @@
   "spanishCopy": "Use plain, neutral Latin American Spanish with formal usted. Do not use em dashes.",
   "dateTime": {"formatter": "Intl.DateTimeFormat", "dateStyle": "medium", "timeStyle": "short"},
   "helpMenuKeys": ["help", "documentation", "helpAssistant"],
-  "surfaces": ["app switcher", "menu", "tray", "dialogs", "notifications", "settings", "shell", "window titles", "OAuth completion", "Core sign-in", "downloads", "context menu", "find", "microphone"],
+  "surfaces": ["app switcher", "account switcher", "menu", "tray", "dialogs", "notifications", "settings", "shell", "window titles", "OAuth completion", "Core sign-in", "downloads", "context menu", "find", "microphone"],
   "workspaceSync": {
     "partition": "persist:blasto-bots",
     "Accept-Language": {"en": "en-US,en;q=0.9", "es": "es-ES,es;q=0.9"},

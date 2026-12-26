@@ -78,6 +78,19 @@ test('service and packaging identity', () => {
   assert.doesNotMatch(config, /^ +- src\//m)
   assert.equal(require('../package.json').productName, service.name)
 })
+test('packaged icons stay specific to Blasto Bots', () => {
+  const builder = fs.readFileSync('electron-builder.yml', 'utf8')
+  assert.match(builder, /icon: build\/icon\.png/)
+  assert.match(fs.readFileSync('src/main/index.js', 'utf8'), /asset\('icon-256\.png'\)/)
+  assert.match(fs.readFileSync('src/main/index.js', 'utf8'), /asset\('tray-icon\.png'\)/)
+  const svg = fs.readFileSync('assets/icon.svg', 'utf8')
+  assert.match(svg, /#ad4828/)
+  assert.match(svg, /#f29a75/)
+  assert.doesNotMatch(svg, /vibe|pulse|forge|command-center/i)
+  const icon = fs.readFileSync('build/icon.png')
+  const tray = fs.readFileSync('assets/tray-icon.png')
+  assert.notEqual(icon.equals(tray), true)
+})
 test('PNG headers and dimensions', () => {
   for (const [file, size] of [['build/icon.png', 512], ['assets/icon-256.png', 256], ['assets/tray-icon.png', 32]]) {
     const png = fs.readFileSync(file)

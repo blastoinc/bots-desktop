@@ -1,20 +1,21 @@
 const fs = require('node:fs')
-const { workspace, workspaceOrigin } = require('./security')
+const { workspace, workspaceOrigin, normalizeBlastoUrl } = require('./security')
 const { choose: themePreference } = require('../shared/theme')
-const defaults = 'https://bots.blasto.dev'
 const clientId = 'bots-desktop'
 const choose = (value, options) => options.includes(value) ? value : options[0]
 
 function migrate(raw) {
   const data = raw && typeof raw === 'object' ? raw : {}
   if (data.version > 2) throw new Error('Unsupported settings version')
-  const url = workspaceOrigin(data.workspaceUrl ?? data.serverUrl)
+  const url = normalizeBlastoUrl(data.workspaceUrl ?? data.serverUrl) ||
+    workspaceOrigin(data.workspaceUrl ?? data.serverUrl)
+  const lastBlastoUrl = normalizeBlastoUrl(data.lastBlastoUrl) || url
   const recent = Array.isArray(data.recentWorkspaces) ? data.recentWorkspaces : []
   const bounds = data.bounds ?? data.windowBounds
   const valid = bounds && ['width', 'height', 'x', 'y'].every(k =>
     Number.isInteger(bounds[k]) && Math.abs(bounds[k]) < 100000) && bounds.width >= 640 && bounds.height >= 480
   return {
-    version: 2, workspaceUrl: url || defaults,
+    version: 2, workspaceUrl: url || null, lastBlastoUrl: lastBlastoUrl || null,
     configured: !!url && (data.configured ?? true) === true,
     // Optional Core sign-in settings. Without coreOrigin the workspace names its Core.
     coreOrigin: workspace(data.coreOrigin),
@@ -23,7 +24,7 @@ function migrate(raw) {
     language: choose(data.language, ['auto', 'en', 'es']),
     theme: themePreference(data.theme_preference ?? data.theme),
     theme_preference: themePreference(data.theme_preference ?? data.theme),
-    recentWorkspaces: [...new Set(recent.map(workspaceOrigin).filter(Boolean))].slice(0, 6),
+    recentWorkspaces: [...new Set(recent.map(value => normalizeBlastoUrl(value) || workspaceOrigin(value)).filter(Boolean))].slice(0, 6),
     bounds: valid ? { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height } : null,
     started: Number.isSafeInteger(data.started) ? data.started : null,
     crashes: Number.isInteger(data.crashes) && data.crashes > 0 ? data.crashes : 0

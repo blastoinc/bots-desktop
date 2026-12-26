@@ -22,6 +22,8 @@ test('versioned migration, bounds, normalization and reset', t => {
   store.reset()
   assert.deepEqual(store.read(), migrate({}))
   assert.equal(store.read().configured, false)
+  assert.equal(store.read().workspaceUrl, null)
+  assert.equal(migrate({}).workspaceUrl, null)
   assert.throws(() => migrate({ version: 99 }))
   fs.writeFileSync(file, '{')
   assert.equal(createStore(file).read().version, 2)

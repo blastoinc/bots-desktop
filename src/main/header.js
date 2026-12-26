@@ -19,17 +19,18 @@ function mountHeader(electron, win, page, switcher, state) {
   }
   function update() {
     if (header.isDestroyed() || header.getURL() !== url) return
-    const { language, strings, active } = state()
+    const { language, strings, active, accounts } = state()
     const apps = rows(active).map(({ id, name }) => ({ id, name }))
-    if (apps.length <= 1) {
-      expanded = false
-      layout()
-    }
+    if (apps.length <= 1 && !expanded) layout()
     header.send('desktop:switcher', { apps, language, strings, mac: process.platform === 'darwin' })
+    header.send('desktop:accounts', { ...(accounts || { accounts: [], activeAccountId: null }), language, strings, signedIn: !!active })
+  }
+  function fromHeader(event) {
+    return event.sender === header && event.senderFrame && event.senderFrame === header.mainFrame &&
+      event.senderFrame.url === url
   }
   ipcMain.handle('desktop:switch', (event, data) => {
-    if (event.sender !== header || !event.senderFrame || event.senderFrame !== header.mainFrame ||
-        event.senderFrame.url !== url) return false
+    if (!fromHeader(event)) return false
     if (typeof data === 'boolean') {
       expanded = data && rows().length > 1
       layout()
@@ -38,6 +39,25 @@ function mountHeader(electron, win, page, switcher, state) {
     }
     if (rows().length <= 1 || typeof data?.id !== 'string') return false
     return switcher.launch(data.id, scheme => installed(app, scheme), target => shell.openExternal(target), data.browser === true)
+  })
+  ipcMain.handle('desktop:account', async (event, data) => {
+    if (!fromHeader(event) || !data || typeof data !== 'object') return false
+    if (typeof data.expand === 'boolean') {
+      expanded = data.expand
+      layout()
+      if (expanded) header.focus()
+      return expanded
+    }
+    const accounts = state().accountActions
+    if (!accounts) return false
+    if (typeof data.activate === 'string') return accounts.activate(data.activate)
+    if (data.add === true) return accounts.add()
+    if (data.signOut === true) return accounts.signOut()
+    if (data.signOutAll === true) return accounts.signOutAll()
+    if (data.linkQr === true) return accounts.linkQr()
+    if (data.linkQrStatus === true) return accounts.linkQrStatus()
+    if (data.linkQrCancel === true) return accounts.linkQrCancel()
+    return false
   })
   function shortcut(event, input) {
     if (input.type !== 'keyDown' || input.key.toLowerCase() !== 'k' || !(input.control || input.meta) ||

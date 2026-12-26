@@ -7,12 +7,20 @@ function workspace(value) {
   try { return new URL(value).origin } catch { return null }
 }
 
+function loopback(value) {
+  return typeof value === 'string' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value)
+}
+
 function local(value) {
-  return typeof value === 'string' && process.env.BLASTO_LOCAL_MODE === 'true' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(value)
+  return loopback(value)
+}
+
+function switchLocal(value) {
+  return loopback(value) && process.env.BLASTO_LOCAL_MODE === 'true'
 }
 
 function switchOrigin(value) {
-  if (typeof value !== 'string' || (!local(value) &&
+  if (typeof value !== 'string' || (!switchLocal(value) &&
       !/^https:\/\/(?:[a-zA-Z0-9.-]+|\[[\da-fA-F:.]+\])(?::\d+)?\/?$/.test(value))) return null
   try {
     const url = new URL(value)
@@ -25,7 +33,20 @@ function switchOrigin(value) {
 }
 
 function workspaceOrigin(value) {
-  return workspace(value) || (local(value) ? switchOrigin(value) : null)
+  return workspace(value) || (loopback(value) ? new URL(value).origin : null)
+}
+
+/** Accepts a self-hosted Blasto URL, including a bare hostname that becomes HTTPS. */
+function normalizeBlastoUrl(value) {
+  if (typeof value !== 'string') return null
+  let text = value.trim()
+  if (!text || text.length > 2048 || /[\s\\]/.test(text)) return null
+  if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(text)) {
+    if (text.startsWith('//') || text.includes('@')) return null
+    if (!text.includes('.') && !/^localhost(?::\d+)?$/i.test(text)) return null
+    text = 'https://' + text
+  }
+  return workspaceOrigin(text)
 }
 
 function trusted(value, origin) {
@@ -85,4 +106,4 @@ function guard(contents, origin, local, open, route, popOut = () => false, sso =
     return { action: 'deny' }
   })
 }
-module.exports = { switchOrigin, workspaceOrigin, workspace, trusted, coreRoute, external, preferences, guard, shellURL }
+module.exports = { switchOrigin, workspaceOrigin, workspace, trusted, coreRoute, external, preferences, guard, shellURL, normalizeBlastoUrl, loopback }

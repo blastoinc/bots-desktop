@@ -1,6 +1,6 @@
 # Blasto Bots web integration
 
-Desktop loads the configured HTTPS workspace. The deployed version of [blastoinc/bots](https://github.com/blastoinc/bots) supplies the web UI, authentication, permissions and APIs. This document describes the expected contract. Verify it against the deployed web revision before release.
+Desktop loads the configured self-hosted workspace. There is no hosted default URL. The deployed version of [blastoinc/bots](https://github.com/blastoinc/bots) supplies the web UI, authentication, permissions and APIs. This document describes the expected contract. Verify it against the deployed web revision before release.
 
 ## Navigation
 
@@ -59,8 +59,12 @@ For browser-based GitHub OAuth or SSO on a workspace without Blasto Core sign-in
 
 A workspace uses Blasto Core when `/api/auth/status` or `/api/auth/session` returns `sso_enabled: true` with `sso_login_url: "/api/auth/sso/login"`. Desktop reads the Core origin from the redirect of that URL and checks it against `/.well-known/openid-configuration`.
 
-- **Sign in with Blasto Core** in the app menu, the workspace's own sign-in link and `startOAuthFlow` all open Core in the system browser with Authorization Code and PKCE S256. The Core session in that browser is shared with the other Blasto apps. `onAuthCallback` is not called. Desktop reloads the workspace when sign-in finishes.
-- Desktop keeps the tokens in the main process, encrypted by the OS, and adds the access token as a Bearer header to workspace requests only. It renews the token when needed.
+- The signed-out card asks for one Blasto URL and **Sign in with Blasto Core**. The last entered URL is remembered. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. Password, token and GitHub sign-in stay under **More options** for workspaces without Core. The password form uses `method="post"`, `name="username"` with `autocomplete="username"`, `name="password"` with `autocomplete="current-password"`, and a submit button.
+- **Sign in with Blasto Core** in the app menu, the workspace's own sign-in link and `startOAuthFlow` all open the entered self-hosted Core URL in the system browser with Authorization Code and PKCE S256. The Core session in that browser is shared with the other Blasto apps. `onAuthCallback` is not called. Desktop reloads the workspace when sign-in finishes. Opening that Core URL lets OS and browser password managers match any customer host.
+- **Sign in with QR code** creates a Blasto Core challenge with `POST /api/auth/qr/create` and `{ "mode": "approve" }`, shows `blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>`, and polls `GET /api/auth/qr/status?challengeId=...` with `X-QR-Poll-Token`. An `approved` status signs in and saves the account in `shared-accounts.json`.
+- The signed-in account switcher can **Link a mobile device (QR code)** with `POST /api/auth/qr/create` and `{ "mode": "link" }`. The code is `blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>`, with a live countdown and refresh.
+- Desktop keeps the tokens in the main process and adds the access token as a Bearer header to workspace requests only. It renews the token when needed. The same login is stored for every Blasto desktop app in the OS Blasto directory as `shared-accounts.json`, with tokens protected by AES-256-GCM.
+- The header account switcher restores the active shared account on launch, window focus and file changes. It can switch accounts, add another account, link a mobile device with a QR code, sign out, or sign out of all accounts.
 - **Sign out of all Blasto apps** ends the Core session at `end_session_endpoint` with `id_token_hint`. Signing out in the web client does the same.
 - The main window may show only `/authorize`, `/api/auth/sso/*` and `/logout` on that exact Core origin.
 
@@ -78,4 +82,4 @@ HTTPS event streams pass through. WebSockets must match the workspace authority.
 
 The desktop header reads authenticated GET `/api/entitlements` or GET `/api/app-switcher` through the workspace session. The server owns product scopes, operator access and ordering. The workspace can signal a newer revision through the `X-Entitlements-Revision` response header or a `blasto:entitlements-change` event with `detail.revision`. Desktop collapses the switcher during suspension and leaves renewal to the workspace.
 
-With multiple apps, use the top-left button or Cmd/Ctrl + K. Desktop tries the registered sibling handler first. Cmd/Ctrl + Enter requests the browser directly. Incoming `blasto-bots://open?origin=<encoded-origin>` links ask before changing workspaces. Only `BLASTO_LOCAL_MODE=true` permits HTTP on localhost and 127.0.0.1. Core still requires HTTPS.
+With multiple apps, use the top-left button or Cmd/Ctrl + K. Desktop tries the registered sibling handler first. Cmd/Ctrl + Enter requests the browser directly. Incoming `blasto-bots://open?origin=<encoded-origin>` links ask before changing workspaces. Explicit HTTP on localhost and 127.0.0.1 is allowed for a self-hosted loopback workspace. Core still requires HTTPS.

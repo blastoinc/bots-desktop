@@ -7,6 +7,7 @@ let revision = 0
 let themePreference = 'system'
 let lastAction = null
 let moreOpen = false
+let settingsMode = false
 let qrTimer
 let qrPoll
 
@@ -34,6 +35,8 @@ function showError(message, retry = null) {
 
 function paintMore() {
   $('#advanced').hidden = !moreOpen
+  $('#core-form').hidden = settingsMode && !moreOpen
+  $('#preferences').hidden = !settingsMode && !moreOpen
   $('#more').setAttribute('aria-expanded', moreOpen)
 }
 
@@ -106,6 +109,7 @@ function render(data) {
   $('#connect').textContent = strings.ssoSignIn
   $('#language').value = data.preference
   paintTheme(data.theme_preference || data.theme || 'system')
+  settingsMode = data.mode === 'settings' && !data.safe
   paintMore()
   setStatus()
   revision++

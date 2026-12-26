@@ -149,6 +149,19 @@ function reserveFormat(grid) {
   grid[size - 8][8] = 1
 }
 
+/** Codes from version 7 repeat their version number beside two finder patterns. */
+function placeVersion(grid, version) {
+  if (version < 7) return
+  let bits = version << 12
+  for (let i = 17; i >= 12; i--) if ((bits >> i) & 1) bits ^= 0x1f25 << (i - 12)
+  bits |= version << 12
+  for (let i = 0; i < 18; i++) {
+    const far = grid.length - 11 + i % 3
+    const near = Math.floor(i / 3)
+    grid[far][near] = grid[near][far] = (bits >> i) & 1
+  }
+}
+
 function placeTiming(grid) {
   for (let i = 8; i < grid.length - 8; i++) {
     if (grid[6][i] === null) grid[6][i] = i % 2 === 0 ? 1 : 0
@@ -205,10 +218,11 @@ function placeFormat(grid, mask) {
   ]
   for (let i = 0; i < 15; i++) {
     const dark = (bits >> i) & 1
-    const [r, c] = positions[i]
+    // Each position is a column and then a row, starting with the lowest bit.
+    const [c, r] = positions[i]
     grid[r][c] = dark
-    if (i < 8) grid[size - 1 - i][8] = dark
-    else grid[8][size - 15 + i] = dark
+    if (i < 8) grid[8][size - 1 - i] = dark
+    else grid[size - 15 + i][8] = dark
   }
 }
 
@@ -265,6 +279,7 @@ function matrix(text) {
   placeFinder(reserved, spec.size - 7, 0)
   placeAlign(reserved, version)
   placeTiming(reserved)
+  placeVersion(reserved, version)
   reserveFormat(reserved)
   const reservedMask = reserved.map(row => row.map(cell => cell !== null))
   const codewords = interleave(encodeData(text, version), version)

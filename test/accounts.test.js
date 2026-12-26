@@ -72,3 +72,49 @@ test('shared accounts encrypt tokens, persist schema v1 and switch the active ac
   assert.equal(reloaded.snapshot().activeAccountId, null)
   assert.deepEqual(reloaded.snapshot().accounts, [])
 })
+
+test('accounts from other Blasto apps survive a change made in Bots', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-accounts-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'shared-accounts.json')
+  const store = createSharedAccounts(file)
+  const other = createSharedAccounts(file)
+  const input = (email, tokens) => ({ baseUrl: 'https://bots.tenant.test', coreUrl: 'https://core.tenant.test', email, tokens })
+  const ada = store.upsert(input('ada@tenant.test', { accessToken: 'one', refreshToken: 'refresh-one', idToken: 'id-one' }))
+  // A second app that started earlier still keeps what the first one saved.
+  other.upsert(input('grace@tenant.test', { accessToken: 'two' }))
+  const disk = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(disk.accounts.length, 2)
+  // Node keeps a cookie instead of an access token, and any app may add fields of its own.
+  const node = { id: 'https://core.tenant.test|ada@tenant.test', baseUrl: 'https://core.tenant.test', tokens: { sessionCookie: 'enc:v1:a:b:c' } }
+  disk.accounts.find(account => account.id === ada.id).surface = 'desktop'
+  disk.accounts.push(node)
+  disk.activeAccountId = node.id
+  fs.writeFileSync(file, JSON.stringify(disk))
+  store.upsert(input('grace@tenant.test', { accessToken: 'three' }), false)
+  let saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.deepEqual(saved.accounts.find(account => account.id === node.id), node)
+  assert.equal(saved.accounts.find(account => account.id === ada.id).surface, 'desktop')
+  assert.equal(saved.activeAccountId, node.id)
+  store.activate(ada.id)
+  saved = JSON.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(saved.activeAccountId, ada.id)
+  assert.equal(saved.accounts.length, 3)
+  // Tokens of a new session never stay beside those of the old one.
+  const renewed = store.upsert(input('ada@tenant.test', { accessToken: 'four' }))
+  assert.equal(renewed.tokens.refreshToken, null)
+  assert.equal(renewed.tokens.idToken, undefined)
+})
+
+test('Bots waits for the shared account lock and clears one left by a stopped app', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blasto-accounts-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'shared-accounts.json')
+  const store = createSharedAccounts(file)
+  fs.writeFileSync(file + '.lock', '')
+  const old = new Date(Date.now() - 60000)
+  fs.utimesSync(file + '.lock', old, old)
+  const input = { baseUrl: 'https://bots.tenant.test', coreUrl: 'https://core.tenant.test', email: 'ada@tenant.test', tokens: { accessToken: 'one' } }
+  assert.equal(store.upsert(input).email, 'ada@tenant.test')
+  assert.equal(fs.existsSync(file + '.lock'), false)
+})

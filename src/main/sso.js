@@ -106,7 +106,12 @@ async function exchange(request, grant, fields) {
   }
 }
 
-function ssoManager({ origin, settings, language, request, launch, vault, changed, done, theme = () => ({}) }) {
+// newer returns tokens that another Blasto app saved for this session after the current ones, undefined while there are
+// none, and null once the account is gone.
+function ssoManager({
+  origin, settings, language, request, launch, vault, changed, done, theme = () => ({}),
+  newer = () => null, patience = 4000
+}) {
   let found, flow, refreshing
   let session = vault.read()
   if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access'].every(key => text(session?.[key])) ||
@@ -211,12 +216,40 @@ function ssoManager({ origin, settings, language, request, launch, vault, change
     }
   }
 
+  /** Uses tokens that another Blasto app already renewed. Core accepts each refresh token only once. */
+  function takeNewer(active) {
+    const tokens = newer(active)
+    if (!tokens) return null
+    session = { ...active, ...tokens }
+    vault.save(session)
+    return session
+  }
+
+  /**
+   * Core refuses a refresh token that another Blasto app used a moment earlier. That app may still be saving its new
+   * tokens, so wait for them before treating the session as ended.
+   */
+  async function awaitNewer(active) {
+    for (let left = patience; session === active; left -= 200) {
+      const renewed = takeNewer(active)
+      if (renewed) return renewed
+      if (left <= 0 || newer(active) === null) return null
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    return null
+  }
+
   async function refresh(active) {
+    active = takeNewer(active) || active
+    if (Date.now() < active.expires - 30000) return active.access
     let next
     try {
       if (!active.refresh) throw Object.assign(new Error('No refresh token'), { refused: true })
       next = await exchange(request, active, { grant_type: 'refresh_token', refresh_token: active.refresh })
     } catch (error) {
+      if (session !== active) return null
+      const renewed = error.refused && await awaitNewer(active)
+      if (renewed) return Date.now() < renewed.expires ? renewed.access : refresh(renewed)
       if (session !== active) return null
       // Core ended the session, for example because the person signed out in another Blasto app.
       if (error.refused) save(null)
@@ -241,10 +274,14 @@ function ssoManager({ origin, settings, language, request, launch, vault, change
     const active = current()
     forget()
     if (!active) return true
-    if (!active.logoutUrl) return false
+    // QR sign-in returns no ID token, and Core ignores a sign-out page visit that does not name the session.
+    const named = text(active.idToken)
+    const url = named ? active.logoutUrl : active.issuer + '/revoke'
+    if (!url) return false
     try {
-      const { status } = await request(active.logoutUrl, { client_id: active.clientId, id_token_hint: active.idToken })
-      return status >= 200 && status < 400
+      const { status } = await request(url, named
+        ? { client_id: active.clientId, id_token_hint: active.idToken } : { token: active.access })
+      return status >= 200 && status < (named ? 400 : 300)
     } catch { return false }
   }
 

@@ -30,7 +30,15 @@ test('the shell keeps every control labeled and its strict policy', () => {
   assert.ok(html.includes("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"))
   assert.match(html, /<label for="url" data-text="blastoUrl">/)
   assert.match(html, /<label for="language" data-text="language">/)
-  for (const id of ['connect', 'check', 'reset', 'retry', 'recent', 'more', 'advanced', 'workspace']) assert.ok(html.includes(`id="${id}"`), id)
+  for (const id of ['connect', 'check', 'reset', 'retry', 'recent', 'more', 'advanced', 'workspace', 'qr', 'qr-panel', 'username', 'password', 'password-form', 'core-form']) {
+    assert.ok(html.includes(`id="${id}"`), id)
+  }
+  assert.match(html, /<form id="core-form" method="post">/)
+  assert.match(html, /<form id="password-form" method="post">/)
+  assert.match(html, /id="username"[^>]*name="username"[^>]*autocomplete="username"/)
+  assert.match(html, /id="password"[^>]*name="password"[^>]*type="password"[^>]*autocomplete="current-password"/)
+  assert.match(html, /id="password-submit"[^>]*type="submit"/)
+  assert.doesNotMatch(html, /autocomplete="off"/)
   assert.match(html, /id="advanced" hidden/)
   assert.match(html, /id="more"[^>]*aria-expanded="false"/)
   for (const theme of ['system', 'light', 'dark']) assert.ok(html.includes(`data-theme-choice="${theme}"`), theme)
@@ -94,7 +102,7 @@ test('connect explains a bad address and failed preferences can be retried', asy
       return { ...data, synced: false }
     }
   })
-  await $('form').onsubmit({ preventDefault() {} })
+  await $('#core-form').onsubmit({ preventDefault() {} })
   assert.equal($('.action-error-message').textContent, strings.invalid)
   assert.equal($('#retry').hidden, false)
   await $('#language').onchange()

@@ -287,7 +287,7 @@ test('header IPC requires its own top frame and never uses a caller-supplied des
     }
   }
   const electron = {
-    WebContentsView: Header, ipcMain: { handle(name, fn) { invoke = fn } },
+    WebContentsView: Header, ipcMain: { handle(name, fn) { if (name === 'desktop:switch') invoke = fn } },
     shell: { openExternal(url) { opened.push(url) } }
   }
   const service = createSwitcher(() => origin, async () => response(200, payload([core, bots])), () => {})

@@ -25,6 +25,9 @@ header {
 }
 .account-panel .meta { display: grid }
 .account-panel .meta small { color: var(--mute) }
+.account-panel #link-qr { display: grid; place-items: center; margin: 8px 0 }
+.account-panel #link-qr svg { width: 180px; height: 180px; background: #fff; border-radius: 12px }
+.account-panel #link-wait, .account-panel p { padding: 8px 10px; color: var(--mute); text-align: center }
 body > span { position: absolute; right: 16px; top: 14px; color: var(--mute) }
 button, input { border: 0; background: transparent; font: inherit; color: inherit }
 button { cursor: pointer; border-radius: 9px }

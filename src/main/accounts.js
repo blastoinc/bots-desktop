@@ -7,7 +7,7 @@ const { normalizeBlastoUrl, workspace } = require('./security')
 const schemaVersion = 1
 const secretFields = ['accessToken', 'refreshToken', 'idToken', 'sessionCookie']
 const tokenPattern = /^[!-~]{1,16384}$/
-const emailPattern = /^[^\s@|]{1,320}$/
+const emailPattern = /^[^\s|]{1,320}$/
 
 function sharedAccountsPath(env = process.env, platform = process.platform, home = os.homedir()) {
   if (typeof env.BLASTO_SHARED_ACCOUNTS_PATH === 'string' && env.BLASTO_SHARED_ACCOUNTS_PATH) {

@@ -148,13 +148,16 @@ bridge.subscribe(data => {
     trigger.onclick = () => panel ? closePanel() : show(false)
   }
   const account = document.querySelector('#account')
-  header.replaceChildren(trigger, account)
+  header.replaceChildren(...(account ? [trigger, account] : [trigger]))
 })
 
 const accountsApi = window.accountSwitcher
 const accountButton = document.querySelector('#account')
 let accountState = { accounts: [], activeAccountId: null, signedIn: false }
 let accountPanel
+if (!accountsApi || !accountButton) {
+  // Header tests render the app switcher without the account bridge.
+} else {
 
 function initials(account) {
   const source = (account?.displayName || account?.email || '?').trim()
@@ -166,8 +169,18 @@ function hostOf(url) {
   try { return new URL(url).host } catch { return url || '' }
 }
 
+let linkTimer
+let linkPoll
+function stopLinkQr() {
+  clearInterval(linkTimer)
+  clearTimeout(linkPoll)
+  linkTimer = linkPoll = null
+  accountsApi.linkQrCancel?.()
+}
+
 function closeAccounts() {
   if (!accountPanel) return
+  stopLinkQr()
   accountPanel.remove()
   accountPanel = null
   accountButton.setAttribute('aria-expanded', 'false')
@@ -209,9 +222,11 @@ function showAccounts() {
   }
   const add = element('button', strings.addAccount || 'Add another account', { class: 'row', role: 'menuitem' })
   add.onclick = async () => { closeAccounts(); await accountsApi.add() }
+  const link = element('button', strings.linkDevice || 'Link a mobile device (QR code)', { class: 'row', role: 'menuitem' })
+  link.onclick = () => showLinkQr()
   const out = element('button', strings.signOut || 'Sign out', { class: 'row', role: 'menuitem' })
   out.onclick = async () => { closeAccounts(); await accountsApi.signOut() }
-  accountPanel.append(add, out)
+  accountPanel.append(add, link, out)
   if (accountState.accounts.length > 1) {
     const all = element('button', strings.signOutAll || 'Sign out of all accounts', { class: 'row', role: 'menuitem' })
     all.onclick = async () => { closeAccounts(); await accountsApi.signOutAll() }
@@ -222,7 +237,71 @@ function showAccounts() {
   accountsApi.expand(true)
 }
 
-accountButton.onclick = () => accountPanel ? closeAccounts() : showAccounts()
+function paintLinkSvg(svg) {
+  const image = accountPanel?.querySelector('#link-qr')
+  if (!image) return
+  image.replaceChildren()
+  if (!svg) return
+  const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
+  image.append(parsed.documentElement)
+}
+
+function countdownLink(expiresAt) {
+  const wait = accountPanel?.querySelector('#link-wait')
+  if (!wait) return 0
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  const minutes = Math.floor(left / 60)
+  const seconds = String(left % 60).padStart(2, '0')
+  const strings = accountState.strings || {}
+  wait.textContent = left ? (strings.qrExpires || 'Expires in {{time}}').replace('{{time}}', minutes + ':' + seconds)
+    : (strings.qrExpired || 'This code expired. Refresh to try again.')
+  return left
+}
+
+async function pollLink(expiresAt) {
+  if (!countdownLink(expiresAt)) return
+  try {
+    const result = await accountsApi.linkQrStatus()
+    if (result?.status === 'linked' || result?.status === 'approved') {
+      const wait = accountPanel?.querySelector('#link-wait')
+      if (wait) wait.textContent = accountState.strings?.qrLinked || 'Mobile device linked'
+      return
+    }
+    if (result?.status === 'expired' || result?.status === 'denied') return
+  } catch {}
+  linkPoll = setTimeout(() => pollLink(expiresAt), 1500)
+}
+
+async function showLinkQr() {
+  stopLinkQr()
+  closePanel()
+  closeAccounts()
+  const strings = accountState.strings || {}
+  accountPanel = element('section', '', { class: 'account-panel', role: 'dialog', 'aria-label': strings.linkDevice || 'Link a mobile device (QR code)' })
+  accountPanel.append(element('p', strings.qrLinkHint || 'Scan this code with the Blasto mobile app to link this device.'))
+  const image = element('div', '', { id: 'link-qr' })
+  const wait = element('p', '', { id: 'link-wait' })
+  const refresh = element('button', strings.qrRefresh || 'Refresh code', { class: 'row', type: 'button' })
+  refresh.onclick = () => showLinkQr()
+  const back = element('button', strings.close || 'Close', { class: 'row', type: 'button' })
+  back.onclick = () => { stopLinkQr(); closeAccounts() }
+  accountPanel.append(image, wait, refresh, back)
+  document.body.append(accountPanel)
+  accountButton.setAttribute('aria-expanded', 'true')
+  accountsApi.expand(true)
+  const result = await accountsApi.linkQr()
+  if (!accountPanel) return
+  if (!result?.ok) {
+    wait.textContent = result?.message || strings.qrFailed || 'Could not start QR sign-in.'
+    return
+  }
+  paintLinkSvg(result.svg)
+  countdownLink(result.expiresAt)
+  linkTimer = setInterval(() => countdownLink(result.expiresAt), 1000)
+  pollLink(result.expiresAt)
+}
+
+accountButton.onclick = () => accountPanel ? (stopLinkQr(), closeAccounts()) : showAccounts()
 document.addEventListener('pointerdown', event => {
   if (!accountPanel || accountButton.contains(event.target) || accountPanel.contains(event.target)) return
   closeAccounts()
@@ -232,3 +311,4 @@ accountsApi.subscribe(data => {
   if (data.language) document.documentElement.lang = data.language
   paintAccountButton()
 })
+}

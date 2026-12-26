@@ -20,6 +20,7 @@ const { readProfileTheme, writeProfileTheme } = require('./theme')
 const { installDownloads } = require('./downloads')
 const { authManager } = require('./auth')
 const { loginPath, createRequest, ssoManager } = require('./sso')
+const { createQrAuth, jsonRequest } = require('./qr')
 
 const { mountHeader } = require('./header')
 const { createSwitcher } = require('./switcher')
@@ -28,6 +29,7 @@ let page, switcher, updateHeader
 let auth, sso, accounts
 let main, store, remote, refreshTray, client
 let addingAccount = false
+let qrAuth, qrPending, linkPending
 let safe = false
 let quitting = false
 let status = { online: false }
@@ -224,7 +226,10 @@ function windowFor(primary) {
     updateHeader = mountHeader(electron, win, view, switcher, () => ({
       active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()],
       theme: read().theme_preference, accounts: accounts?.snapshot(),
-      accountActions: { activate: switchAccount, add: addAccount, signOut: signOutAccount, signOutAll: signOutAllAccounts }
+      accountActions: {
+        activate: switchAccount, add: addAccount, signOut: signOutAccount, signOutAll: signOutAllAccounts,
+        linkQr: startLinkQr, linkQrStatus: pollLinkQr, linkQrCancel: () => { linkPending = null; return true }
+      }
     }))
     win.on('focus', () => {
       switcher.refresh('focus')
@@ -348,6 +353,98 @@ async function signOutAllAccounts() {
   updateHeader?.()
   return true
 }
+async function startApproveQr(value) {
+  const target = normalizeBlastoUrl(value)
+  if (!target) return { ok: false, message: t('invalid') }
+  store.save({ lastBlastoUrl: target })
+  connect(target)
+  const resolved = await qrAuth.resolve(target, read().coreOrigin)
+  if (!resolved) return { ok: false, message: t('ssoUnavailable') }
+  store.save({ coreOrigin: resolved.coreUrl })
+  try {
+    const created = await qrAuth.create(resolved.coreUrl, 'approve')
+    qrPending = { ...created, workspace: resolved.workspace, provider: resolved.provider }
+    return { ok: true, svg: created.svg, payload: created.payload, expiresAt: created.expiresAt }
+  } catch {
+    qrPending = null
+    return { ok: false, message: t('qrFailed') }
+  }
+}
+async function pollApproveQr() {
+  if (!qrPending) return { ok: false }
+  if (Date.now() > qrPending.expiresAt) return { ok: true, status: 'expired' }
+  try {
+    const data = await qrAuth.status(qrPending.coreUrl, qrPending.challengeId, qrPending.pollToken)
+    const state = data.status || data.state
+    if (state !== 'approved') return { ok: true, status: state || 'pending' }
+    const session = qrAuth.sessionFromStatus(data, {
+      workspace: qrPending.workspace, coreUrl: qrPending.coreUrl,
+      clientId: read().ssoClientId, tokenUrl: qrPending.provider.tokenUrl, logoutUrl: qrPending.provider.logoutUrl
+    })
+    if (!session || !sso.adopt(session)) return { ok: false, message: t('ssoFailed') }
+    rememberSession(session)
+    qrPending = null
+    addingAccount = false
+    switcher.clear()
+    go()
+    poll()
+    pullProfileTheme().catch(() => {})
+    updateHeader?.()
+    return { ok: true, signedIn: true, status: 'approved' }
+  } catch {
+    return { ok: false, message: t('qrFailed') }
+  }
+}
+async function startLinkQr() {
+  const account = accounts.active()
+  const coreUrl = account?.coreUrl || read().coreOrigin
+  if (!coreUrl) return { ok: false, message: t('ssoUnavailable') }
+  const access = await sso.token()
+  try {
+    const created = await qrAuth.create(coreUrl, 'link', access)
+    linkPending = created
+    return { ok: true, svg: created.svg, payload: created.payload, expiresAt: created.expiresAt }
+  } catch {
+    linkPending = null
+    return { ok: false, message: t('qrFailed') }
+  }
+}
+async function pollLinkQr() {
+  if (!linkPending) return { ok: false }
+  if (Date.now() > linkPending.expiresAt) return { ok: true, status: 'expired' }
+  if (!linkPending.challengeId || !linkPending.pollToken) return { ok: true, status: 'pending' }
+  try {
+    const data = await qrAuth.status(linkPending.coreUrl, linkPending.challengeId, linkPending.pollToken)
+    return { ok: true, status: data.status || data.state || 'pending' }
+  } catch {
+    return { ok: true, status: 'pending' }
+  }
+}
+async function passwordSignIn(value) {
+  const target = normalizeBlastoUrl(value?.url)
+  const username = typeof value?.username === 'string' ? value.username.trim() : ''
+  const password = typeof value?.password === 'string' ? value.password : ''
+  if (!target || !username || username.length > 320 || !password || password.length > 1024) {
+    return { ok: false, message: t('invalid') }
+  }
+  store.save({ lastBlastoUrl: target })
+  connect(target)
+  try {
+    const response = await client.fetch(target + '/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ username, password })
+    })
+    if (!response.ok) return { ok: false, message: t('passwordFailed') }
+    addingAccount = false
+    go()
+    poll()
+    updateHeader?.()
+    return { ok: true }
+  } catch {
+    return { ok: false, message: t('failed') }
+  }
+}
 function connect(target) {
   if (target !== origin()) {
     switcher.clear()
@@ -426,6 +523,10 @@ function bindIPC() {
     if (!sso.enabled()) return { ok: false, message: t('ssoUnavailable') }
     return { ok: false, message: t('ssoFailed') }
   })
+  handle('qrStart', true, startApproveQr)
+  handle('qrStatus', true, pollApproveQr)
+  handle('qrCancel', true, () => { qrPending = null; return true })
+  handle('passwordSignIn', true, passwordSignIn)
   handle('revision', false, (value, frame, sender) => {
     if (sender === page) switcher.refresh('revision', value)
   })
@@ -464,8 +565,10 @@ function ready() {
   nativeTheme.themeSource = read().theme_preference
   client = session.fromPartition(partition)
   const vault = createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage)
+  const coreRequest = createRequest(electron.net)
+  qrAuth = createQrAuth({ request: coreRequest, json: jsonRequest(electron.net) })
   sso = ssoManager({
-    origin: activeOrigin, settings: read, language, request: createRequest(electron.net),
+    origin: activeOrigin, settings: read, language, request: coreRequest,
     launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(),
     vault: {
       read: () => {

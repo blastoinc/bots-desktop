@@ -59,7 +59,10 @@ function installBridge() {
       activate: id => invoke('account', { activate: id }),
       add: () => invoke('account', { add: true }),
       signOut: () => invoke('account', { signOut: true }),
-      signOutAll: () => invoke('account', { signOutAll: true })
+      signOutAll: () => invoke('account', { signOutAll: true }),
+      linkQr: () => invoke('account', { linkQr: true }),
+      linkQrStatus: () => invoke('account', { linkQrStatus: true }),
+      linkQrCancel: () => invoke('account', { linkQrCancel: true })
     })
     return
   }
@@ -129,6 +132,14 @@ function installBridge() {
       connect: origin => invoke('connect', origin),
       /** @param {string} origin @returns {Promise<object>} */
       signIn: origin => invoke('signIn', origin),
+      /** @param {string} origin @returns {Promise<object>} */
+      qrStart: origin => invoke('qrStart', origin),
+      /** @returns {Promise<object>} */
+      qrStatus: () => invoke('qrStatus'),
+      /** @returns {Promise<boolean>} */
+      qrCancel: () => invoke('qrCancel'),
+      /** @param {{url: string, username: string, password: string}} value @returns {Promise<object>} */
+      passwordSignIn: value => invoke('passwordSignIn', value),
       /** @returns {Promise<void>} */
       reset: () => invoke('reset')
     } : {})

@@ -43,6 +43,7 @@ function normalizeBlastoUrl(value) {
   if (!text || text.length > 2048 || /[\s\\]/.test(text)) return null
   if (!/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(text)) {
     if (text.startsWith('//') || text.includes('@')) return null
+    if (!text.includes('.') && !/^localhost(?::\d+)?$/i.test(text)) return null
     text = 'https://' + text
   }
   return workspaceOrigin(text)

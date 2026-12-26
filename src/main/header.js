@@ -54,6 +54,9 @@ function mountHeader(electron, win, page, switcher, state) {
     if (data.add === true) return accounts.add()
     if (data.signOut === true) return accounts.signOut()
     if (data.signOutAll === true) return accounts.signOutAll()
+    if (data.linkQr === true) return accounts.linkQr()
+    if (data.linkQrStatus === true) return accounts.linkQrStatus()
+    if (data.linkQrCancel === true) return accounts.linkQrCancel()
     return false
   })
   function shortcut(event, input) {

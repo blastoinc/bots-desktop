@@ -4,7 +4,7 @@ Blasto Inc’s Electron client for [Blasto Bots](https://github.com/blastoinc/bo
 
 ## Get started
 
-Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, enter your self-hosted Blasto URL and choose **Sign in with Blasto Core**. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. **More options** holds connection checks, workspace sign-in without Core, language and appearance.
+Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, enter your self-hosted Blasto URL and choose **Sign in with Blasto Core**. That opens the entered Core URL in the system browser so a password manager can match the customer host. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. **Sign in with QR code** shows a Blasto Core `v=1` approve code. **More options** holds connection checks, username and password sign-in, workspace sign-in without Core, language and appearance.
 
 | Action | Shortcut |
 | --- | --- |

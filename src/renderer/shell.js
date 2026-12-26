@@ -7,6 +7,8 @@ let revision = 0
 let themePreference = 'system'
 let lastAction = null
 let moreOpen = false
+let qrTimer
+let qrPoll
 
 function paintTheme(value) {
   themePreference = value
@@ -35,6 +37,61 @@ function paintMore() {
   $('#more').setAttribute('aria-expanded', moreOpen)
 }
 
+function stopQr() {
+  clearInterval(qrTimer)
+  clearTimeout(qrPoll)
+  qrTimer = qrPoll = null
+}
+
+function paintQr(svg) {
+  const image = $('#qr-image')
+  image.replaceChildren()
+  if (!svg) return
+  const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
+  image.append(parsed.documentElement)
+}
+
+function countdown(expiresAt) {
+  const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
+  const minutes = Math.floor(left / 60)
+  const seconds = String(left % 60).padStart(2, '0')
+  $('#qr-wait').textContent = left ? strings.qrExpires.replace('{{time}}', minutes + ':' + seconds) : strings.qrExpired
+  return left
+}
+
+async function pollQr(expiresAt) {
+  if (!countdown(expiresAt)) return
+  try {
+    const result = await api.qrStatus()
+    if (result?.ok && result.signedIn) return setStatus(strings.connecting, 'busy')
+    if (result?.status === 'expired' || result?.status === 'denied') {
+      $('#qr-wait').textContent = strings.qrExpired
+      return
+    }
+  } catch {}
+  qrPoll = setTimeout(() => pollQr(expiresAt), 1500)
+}
+
+async function startQr() {
+  stopQr()
+  const current = ++revision
+  setStatus(strings.connecting, 'busy')
+  try {
+    const result = await api.qrStart($('#url').value.trim())
+    if (revision !== current) return
+    if (!result?.ok) return showError(result?.message || strings.qrFailed, startQr)
+    $('#login').hidden = true
+    $('#qr-panel').hidden = false
+    paintQr(result.svg)
+    setStatus()
+    countdown(result.expiresAt)
+    qrTimer = setInterval(() => countdown(result.expiresAt), 1000)
+    pollQr(result.expiresAt)
+  } catch {
+    if (revision === current) showError(strings.qrFailed, startQr)
+  }
+}
+
 function render(data) {
   strings = data.strings
   document.documentElement.lang = data.language
@@ -42,7 +99,7 @@ function render(data) {
     node.textContent = strings[node.dataset.text]
   })
   const hint = data.safe ? strings.warning : data.mode === 'offline' ? strings.failed : ''
-  $('h1').textContent = data.safe ? strings.safe : data.mode === 'settings' ? strings.settings : strings.welcome
+  $('h1').textContent = data.safe ? strings.safe : strings[data.mode]
   $('#hint').textContent = hint
   $('#hint').hidden = !hint
   $('#reset').hidden = !data.safe
@@ -115,13 +172,35 @@ $('#workspace').onclick = () => run($('#workspace'), strings.connecting, async u
   const connected = await api.connect(url)
   return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid, () => $('#workspace').onclick())
 })
-$('form').onsubmit = event => {
+$('#qr').onclick = startQr
+$('#qr-refresh').onclick = startQr
+$('#qr-cancel').onclick = () => {
+  stopQr()
+  api.qrCancel()
+  $('#qr-panel').hidden = true
+  $('#login').hidden = false
+  paintQr()
+}
+$('#core-form').onsubmit = event => {
   event.preventDefault()
   return run($('#connect'), strings.connecting, async url => {
     const result = await api.signIn(url)
     return () => {
       if (result?.ok) return setStatus(strings.connecting, 'busy')
-      showError(result?.message || strings.ssoFailed, () => $('form').onsubmit({ preventDefault() {} }))
+      showError(result?.message || strings.ssoFailed, () => $('#core-form').onsubmit({ preventDefault() {} }))
+    }
+  })
+}
+$('#password-form').onsubmit = event => {
+  event.preventDefault()
+  return run($('#password-submit'), strings.connecting, async url => {
+    const result = await api.passwordSignIn({
+      url, username: $('#username').value.trim(), password: $('#password').value
+    })
+    $('#password').value = ''
+    return () => {
+      if (result?.ok) return setStatus(strings.connecting, 'busy')
+      showError(result?.message || strings.passwordFailed, () => $('#password-form').onsubmit({ preventDefault() {} }))
     }
   })
 }

@@ -63,12 +63,14 @@
     "qrLogin": {
       "version": 1,
       "create": "POST /api/auth/qr/create",
-      "status": "GET /api/auth/qr/status",
+      "status": "GET /api/auth/qr/status with clientId, so that Core issues tokens for this app",
       "pollHeader": "X-QR-Poll-Token",
       "approvePayload": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=approve&challenge=<challengeId>",
       "linkPayload": "blasto://qr-login?v=1&core=<encodedCoreUrl>&mode=link&code=<code>",
       "approveMode": "approve",
       "linkMode": "link",
+      "linkCode": "Read from the qrUri that Core returns",
+      "scan": "ISO/IEC 18004 format bits in both places, and version bits from version 7",
       "linkAction": "Link a mobile device (QR code)"
     },
     "sharedAccounts": {
@@ -83,6 +85,9 @@
       "fileMode": "0o600",
       "encryption": "AES-256-GCM",
       "cipherPrefix": "enc:v1",
+      "lock": "shared-accounts.json.lock, stale after 5 seconds, held for every change",
+      "preserve": "Accounts and fields saved by other Blasto apps that this app cannot read",
+      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session. A renewal or a refused renewal changes only its own account and never undoes an account switch made in another app",
       "apps": ["bots-desktop", "vibe-desktop", "pulse-desktop", "command-center-desktop", "forge-desktop", "node-desktop"]
     },
     "coreSSO": {
@@ -93,7 +98,7 @@
       "fallback": "Sign in inside the main window when Core does not redirect back to the desktop client or the browser cannot open",
       "windowRoutes": ["/authorize", "/api/auth/sso/*", "/logout"],
       "tokens": {"storage": "Electron safeStorage, or memory without OS encryption", "shared": "OS Blasto directory shared-accounts.json with AES-256-GCM", "sentTo": "workspace origin only", "exposedToWeb": false, "refresh": "single use, shared by concurrent requests"},
-      "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "scope": "all Blasto apps"},
+      "signOut": {"endpoint": "end_session_endpoint", "idTokenHint": true, "withoutIdToken": "POST /revoke with the access token", "scope": "all Blasto apps"},
       "withoutCore": "Password, token and /auth/github sign-in are unchanged"
     },
     "downloads": ["native save dialog", "progress", "click to reveal"],

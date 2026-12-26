@@ -29,11 +29,30 @@ function pick(data, names) {
   return null
 }
 
-function expiry(data) {
-  if (Number.isFinite(data?.expiresAt)) return data.expiresAt
-  if (Number.isFinite(data?.expires_at)) return data.expires_at > 1e12 ? data.expires_at : data.expires_at * 1000
+/** When something from Core ends. Core sends an ISO time. */
+function expiry(data, fallback = 120) {
+  const at = data?.expiresAt ?? data?.expires_at
+  if (Number.isFinite(at) && at > 0) return at > 1e12 ? at : at * 1000
+  const parsed = typeof at === 'string' ? Date.parse(at) : NaN
+  if (Number.isFinite(parsed)) return parsed
   const seconds = data?.expiresIn ?? data?.expires_in
-  return Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 120) * 1000
+  return Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : fallback) * 1000
+}
+
+/** Core returns a link code inside its QR address, not as a field of its own. */
+function linkCode(data) {
+  try {
+    const url = new URL(pick(data, ['qrUri', 'qr_uri']))
+    if (url.protocol === 'blasto:') return url.searchParams.get('code')
+  } catch {}
+  return null
+}
+
+function claims(token) {
+  try {
+    const data = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'))
+    return data && typeof data === 'object' ? data : {}
+  } catch { return {} }
 }
 
 function jsonRequest(net, timeout = 10000) {
@@ -98,7 +117,7 @@ function createQrAuth({ request, json }) {
     if (status !== 200 || !data) throw new Error('QR create failed')
     const challengeId = pick(data, ['challengeId', 'challenge_id', 'challenge'])
     const pollToken = pick(data, ['pollToken', 'poll_token'])
-    const code = pick(data, ['code', 'linkCode', 'link_code'])
+    const code = pick(data, ['code', 'linkCode', 'link_code']) || linkCode(data)
     if (mode === 'approve' && (!idPattern.test(challengeId || '') || !tokenPattern.test(pollToken || ''))) {
       throw new Error('Invalid approve challenge')
     }
@@ -110,10 +129,12 @@ function createQrAuth({ request, json }) {
     }
   }
 
-  async function status(coreUrl, challengeId, pollToken) {
+  async function status(coreUrl, challengeId, pollToken, clientId) {
     const origin = workspace(coreUrl) || normalizeBlastoUrl(coreUrl)
     if (!origin || !idPattern.test(challengeId) || !tokenPattern.test(pollToken)) throw new Error('Invalid QR poll')
-    const url = origin + statusPath + '?challengeId=' + encodeURIComponent(challengeId)
+    const url = origin + statusPath + '?challengeId=' + encodeURIComponent(challengeId) +
+      // Without its own client, Core issues tokens for another Blasto app.
+      (clientId ? '&clientId=' + encodeURIComponent(clientId) : '')
     const { status: http, data } = await json(url, { headers: { 'X-QR-Poll-Token': pollToken } })
     if (http !== 200 || !data) throw new Error('QR status failed')
     return data
@@ -124,17 +145,20 @@ function createQrAuth({ request, json }) {
     if (!tokenPattern.test(access || '')) return null
     const refresh = pick(data, ['refresh_token', 'refreshToken']) || pick(data.tokens, ['refresh_token', 'refreshToken'])
     const idToken = pick(data, ['id_token', 'idToken']) || pick(data.tokens, ['id_token', 'idToken'])
-    const email = pick(data, ['email']) || pick(data.user, ['email']) || pick(data, ['sub']) || 'qr-user'
+    // Core names the person only inside the token, and a renewal must return the same subject.
+    const named = claims(idToken || access)
+    const email = pick(data, ['email']) || pick(data.user, ['email']) || pick(named, ['email']) || pick(data, ['sub']) ||
+      pick(named, ['sub']) || 'qr-user'
     const displayName = pick(data, ['name', 'displayName']) || pick(data.user, ['name']) || email
     const avatarUrl = pick(data, ['picture', 'avatarUrl']) || pick(data.user, ['picture'])
-    const sub = pick(data, ['sub']) || pick(data.user, ['sub']) || email
-    const seconds = data.expires_in ?? data.expiresIn
+    const sub = pick(data, ['sub']) || pick(data.user, ['sub']) || pick(named, ['sub']) || email
+    const timed = [data.tokens, data].find(item => item?.expiresAt || item?.expires_at || item?.expiresIn || item?.expires_in)
     return {
-      workspace: normalizeBlastoUrl(data.workspace || data.baseUrl || data.workspaceUrl) || baseUrl,
-      issuer: coreUrl, clientId, tokenUrl, logoutUrl, sub, email, displayName, avatarUrl,
+      // Core reports its own address here, which is not the Bots workspace that the person entered.
+      workspace: baseUrl, issuer: coreUrl, clientId, tokenUrl, logoutUrl, sub, email, displayName, avatarUrl,
       access, refresh: tokenPattern.test(refresh || '') ? refresh : null,
-      idToken: tokenPattern.test(idToken || '') ? idToken : access,
-      expires: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 300) * 1000
+      idToken: tokenPattern.test(idToken || '') ? idToken : null,
+      expires: expiry(timed, 300)
     }
   }
 

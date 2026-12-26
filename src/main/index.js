@@ -278,11 +278,21 @@ function sessionFromAccount(account) {
     workspace: account.baseUrl, issuer: account.coreUrl, clientId: account.clientId || read().ssoClientId,
     tokenUrl: account.tokenUrl || account.coreUrl + '/token', logoutUrl: account.logoutUrl || account.coreUrl + '/logout',
     sub: account.sub || account.email, email: account.email, displayName: account.displayName, avatarUrl: account.avatarUrl,
-    access: account.tokens.accessToken, refresh: account.tokens.refreshToken, idToken: account.tokens.idToken || account.tokens.accessToken,
+    access: account.tokens.accessToken, refresh: account.tokens.refreshToken, idToken: account.tokens.idToken || null,
     expires: account.tokens.expiresAt || 0
   }
 }
-function rememberSession(session) {
+function newerTokens(active) {
+  try {
+    const account = accounts.find(active)
+    if (!account) return null
+    const next = sessionFromAccount(account)
+    if (!next?.refresh || next.refresh === active.refresh || !(next.expires > active.expires)) return undefined
+    const { access, refresh, idToken, expires, clientId } = next
+    return { access, refresh, idToken, expires, clientId }
+  } catch { return undefined }
+}
+function rememberSession(session, makeActive = true) {
   if (!session?.access || !accounts) return
   accounts.upsert({
     baseUrl: session.workspace, coreUrl: session.issuer, email: session.email || session.sub,
@@ -291,7 +301,7 @@ function rememberSession(session) {
     tokens: {
       accessToken: session.access, refreshToken: session.refresh, expiresAt: session.expires, idToken: session.idToken
     }
-  })
+  }, makeActive)
 }
 function applyAccount(account) {
   if (!account) return false
@@ -403,12 +413,13 @@ async function pollApproveQr() {
   if (!qrPending) return { ok: false }
   if (Date.now() > qrPending.expiresAt) return { ok: true, status: 'expired' }
   try {
-    const data = await qrAuth.status(qrPending.coreUrl, qrPending.challengeId, qrPending.pollToken)
+    const { ssoClientId: clientId } = read()
+    const data = await qrAuth.status(qrPending.coreUrl, qrPending.challengeId, qrPending.pollToken, clientId)
     const state = data.status || data.state
     if (state !== 'approved') return { ok: true, status: state || 'pending' }
     const session = qrAuth.sessionFromStatus(data, {
       workspace: qrPending.workspace, coreUrl: qrPending.coreUrl,
-      clientId: read().ssoClientId, tokenUrl: qrPending.provider.tokenUrl, logoutUrl: qrPending.provider.logoutUrl
+      clientId, tokenUrl: qrPending.provider.tokenUrl, logoutUrl: qrPending.provider.logoutUrl
     })
     if (!session || !sso.adopt(session)) return { ok: false, message: t('ssoFailed') }
     rememberSession(session)
@@ -604,7 +615,7 @@ function ready() {
   qrAuth = createQrAuth({ request: coreRequest, json: jsonRequest(electron.net) })
   sso = ssoManager({
     origin: activeOrigin, settings: read, language, request: coreRequest,
-    launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(),
+    launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(), newer: newerTokens,
     vault: {
       read: () => {
         const account = accounts.active()
@@ -612,16 +623,17 @@ function ready() {
         if (shared && (!read().configured || !origin() || shared.workspace === origin())) return shared
         return vault.read()
       },
-      save: value => {
+      save: (value, { renewed = false, ended } = {}) => {
         vault.save(value)
         if (value) {
-          rememberSession(value)
+          // Renewing in the background must not undo an account switch made in another app.
+          rememberSession(value, !renewed)
           adoptedShared = true
           return
         }
         if (!preserveSharedAccount) {
-          const match = accounts?.snapshot().accounts.find(account => account.baseUrl === origin()) || accounts?.active()
-          dropSharedAccount(match)
+          // Two people can use the same workspace, so remove only the account whose session ended.
+          dropSharedAccount(ended ? accounts?.find(ended) : accounts?.active())
         }
       }
     },

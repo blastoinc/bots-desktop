@@ -35,6 +35,30 @@ function atomicWrite(file, data, mode = 0o600) {
   try { fs.chmodSync(file, mode) } catch {}
 }
 
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/** Every Blasto app takes this lock, so two apps never overwrite each other's accounts. */
+function withLock(file, change) {
+  const lock = file + '.lock'
+  ensureDir(path.dirname(file))
+  const started = Date.now()
+  let handle
+  while (handle === undefined) {
+    try { handle = fs.openSync(lock, 'wx', 0o600) } catch (error) {
+      // Windows reports EPERM while another app is removing the lock.
+      if (error.code !== 'EEXIST' && error.code !== 'EPERM') throw error
+      if (Date.now() - started > 8000) throw new Error('Shared accounts are busy')
+      // A lock this old belongs to an app that stopped before it finished.
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 5000) fs.unlinkSync(lock) } catch {}
+      sleep(20)
+    }
+  }
+  try { return change() } finally {
+    fs.closeSync(handle)
+    try { fs.unlinkSync(lock) } catch {}
+  }
+}
+
 function loadKey(dir) {
   ensureDir(dir)
   const file = path.join(dir, 'shared-accounts.key')
@@ -95,7 +119,7 @@ function accountId(baseUrl, emailOrSubject) {
 }
 
 function emptyState() {
-  return { schemaVersion, activeAccountId: null, accounts: [] }
+  return { schemaVersion, activeAccountId: null, accounts: [], others: [], otherActiveId: null }
 }
 
 function publicAccount(account) {
@@ -120,8 +144,10 @@ function readAccount(raw, key) {
   const idToken = decrypt(key, tokens.idToken || raw.idToken)
   const sessionCookie = decrypt(key, tokens.sessionCookie || raw.sessionCookie)
   if (!accessToken) return null
+  // Keep the fields that only other Blasto apps know.
+  const { tokens: _tokens, idToken: _idToken, sessionCookie: _cookie, ...saved } = raw
   return {
-    id, baseUrl, coreUrl: coreUrl || null, email: email || subject,
+    saved, id, baseUrl, coreUrl: coreUrl || null, email: email || subject,
     displayName: text(raw.displayName, 200) || email || subject,
     avatarUrl: text(raw.avatarUrl, 2048),
     tokens: {
@@ -143,6 +169,7 @@ function writeAccount(account, key) {
     if (account.tokens[field]) tokens[field] = encrypt(key, account.tokens[field])
   }
   return {
+    ...account.saved,
     id: account.id, baseUrl: account.baseUrl, coreUrl: account.coreUrl, email: account.email,
     displayName: account.displayName, avatarUrl: account.avatarUrl || null, tokens,
     addedAt: account.addedAt, lastUsedAt: account.lastUsedAt,
@@ -167,8 +194,8 @@ function createSharedAccounts(file = sharedAccountsPath()) {
   function persist() {
     ensureDir(dir)
     const payload = {
-      schemaVersion, activeAccountId: state.activeAccountId,
-      accounts: state.accounts.map(account => writeAccount(account, unlock()))
+      schemaVersion, activeAccountId: state.activeAccountId || state.otherActiveId,
+      accounts: [...state.accounts.map(account => writeAccount(account, unlock())), ...state.others]
     }
     atomicWrite(file, JSON.stringify(payload))
   }
@@ -180,14 +207,32 @@ function createSharedAccounts(file = sharedAccountsPath()) {
         state = emptyState()
         return state
       }
-      const accounts = raw.accounts.map(account => readAccount(account, unlock())).filter(Boolean)
-      const active = accounts.some(account => account.id === raw.activeAccountId) ? raw.activeAccountId : null
-      state = { schemaVersion, activeAccountId: active, accounts }
+      const accounts = [], others = []
+      for (const item of raw.accounts) {
+        const account = readAccount(item, unlock())
+        if (account) accounts.push(account)
+        // Another Blasto app saved this one in a way that Bots cannot use, so it goes back unchanged.
+        else if (text(item?.id, 700)) others.push(item)
+      }
+      const chosen = list => list.some(account => account.id === raw.activeAccountId) ? raw.activeAccountId : null
+      state = { schemaVersion, activeAccountId: chosen(accounts), accounts, others, otherActiveId: chosen(others) }
     } catch (error) {
       if (error.code !== 'ENOENT') state = emptyState()
       else state = emptyState()
     }
     return state
+  }
+
+  /** Applies one change to the newest saved accounts, then tells the listeners once the lock is free. */
+  function mutate(change) {
+    const result = withLock(file, () => {
+      load()
+      const changed = change()
+      if (changed !== null) persist()
+      return changed
+    })
+    if (result !== null) notify()
+    return result
   }
 
   function notify() {
@@ -206,21 +251,33 @@ function createSharedAccounts(file = sharedAccountsPath()) {
       [...state.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0] || null
   }
 
-  function upsert(input, makeActive = true) {
+  /** The saved account behind a session, with its newest tokens. */
+  function find({ workspace: baseUrl, issuer, sub, email }) {
     load()
+    return state.accounts.find(account => account.baseUrl === baseUrl && account.coreUrl === issuer &&
+      (account.sub === sub || (!!email && account.email === email))) || null
+  }
+
+  function upsert(input, makeActive = true) {
+    return mutate(() => save(input, makeActive))
+  }
+
+  function save(input, makeActive) {
     const now = Date.now()
     const email = text(input.email) || text(input.sub)
     const id = accountId(input.baseUrl, email)
     if (!id || !tokenPattern.test(input.tokens?.accessToken || '')) return null
     const previous = state.accounts.find(account => account.id === id)
+    // New tokens belong to a new Core session, so none from the old one may stay beside them.
+    const kept = previous?.tokens.accessToken === input.tokens.accessToken ? previous.tokens : null
     const next = {
-      id, baseUrl: normalizeBlastoUrl(input.baseUrl), coreUrl: workspace(input.coreUrl) || normalizeBlastoUrl(input.coreUrl),
+      saved: previous?.saved, id, baseUrl: normalizeBlastoUrl(input.baseUrl), coreUrl: workspace(input.coreUrl) || normalizeBlastoUrl(input.coreUrl),
       email, displayName: text(input.displayName, 200) || email, avatarUrl: text(input.avatarUrl, 2048),
       tokens: {
         accessToken: input.tokens.accessToken,
-        refreshToken: tokenPattern.test(input.tokens.refreshToken || '') ? input.tokens.refreshToken : previous?.tokens.refreshToken || null,
+        refreshToken: tokenPattern.test(input.tokens.refreshToken || '') ? input.tokens.refreshToken : kept?.refreshToken || null,
         expiresAt: stamp(input.tokens.expiresAt) || now + 300000,
-        ...(tokenPattern.test(input.tokens.idToken || '') ? { idToken: input.tokens.idToken } : previous?.tokens.idToken ? { idToken: previous.tokens.idToken } : {}),
+        ...(tokenPattern.test(input.tokens.idToken || '') ? { idToken: input.tokens.idToken } : kept?.idToken ? { idToken: kept.idToken } : {}),
         ...(tokenPattern.test(input.tokens.sessionCookie || '') ? { sessionCookie: input.tokens.sessionCookie } : {})
       },
       addedAt: previous?.addedAt || now, lastUsedAt: now,
@@ -230,45 +287,42 @@ function createSharedAccounts(file = sharedAccountsPath()) {
       logoutUrl: text(input.logoutUrl, 2048) || previous?.logoutUrl || null
     }
     state.accounts = [...state.accounts.filter(account => account.id !== id), next]
+    state.others = state.others.filter(account => account.id !== id)
     if (makeActive) state.activeAccountId = id
-    persist()
-    notify()
     return next
   }
 
   function activate(id) {
-    load()
-    const account = state.accounts.find(item => item.id === id)
-    if (!account) return null
-    account.lastUsedAt = Date.now()
-    state.activeAccountId = id
-    persist()
-    notify()
-    return account
+    return mutate(() => {
+      const account = state.accounts.find(item => item.id === id)
+      if (!account) return null
+      account.lastUsedAt = Date.now()
+      state.activeAccountId = id
+      return account
+    })
   }
 
   function remove(id) {
-    load()
-    state.accounts = state.accounts.filter(account => account.id !== id)
-    if (state.activeAccountId === id) {
-      const next = [...state.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0]
-      state.activeAccountId = next?.id || null
-    }
-    persist()
-    notify()
+    mutate(() => {
+      state.accounts = state.accounts.filter(account => account.id !== id)
+      if (state.activeAccountId === id) {
+        const next = [...state.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0]
+        state.activeAccountId = next?.id || null
+      }
+    })
     return active()
   }
 
   function clear() {
-    state = emptyState()
-    persist()
-    notify()
+    mutate(() => { state = emptyState() })
   }
 
   function watch(listener) {
     listeners.add(listener)
     let timer
-    const reload = () => {
+    const reload = (_event, name) => {
+      // The lock and temporary files change here too.
+      if (name && name !== path.basename(file)) return
       clearTimeout(timer)
       timer = setTimeout(() => { load(); listener(snapshot()) }, 50)
       timer.unref?.()
@@ -281,7 +335,7 @@ function createSharedAccounts(file = sharedAccountsPath()) {
   }
 
   load()
-  return { path: file, dir, load, snapshot, active, upsert, activate, remove, clear, watch, publicAccount }
+  return { path: file, dir, load, snapshot, active, find, upsert, activate, remove, clear, watch, publicAccount }
 }
 
 module.exports = {

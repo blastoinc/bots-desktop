@@ -26,7 +26,7 @@
     "src/shared/theme.js", "src/main/theme.js", "src/main/store.js", "src/main/session.js", "src/main/index.js",
     "src/main/auth.js", "src/preload/index.js", "src/renderer/tokens.css", "src/renderer/shell.css",
     "src/renderer/shell.html", "src/renderer/shell.js", "src/renderer/switcher.css", "src/renderer/switcher.html",
-    "src/shared/locales/en.json", "src/shared/locales/es.json", "docs/WEB_PARITY.md", "spec/service.json",
+    "src/shared/locales/en.json", "src/shared/locales/es.json", "docs/WEB_PARITY.md", "spec/service.json", "spec/service.blastospec",
     "test/theme.test.js", "test/shell.test.js", "test/store.test.js", "test/parity.test.js"
   ]
 }

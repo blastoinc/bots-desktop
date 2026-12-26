@@ -9,8 +9,8 @@ function languageMenu(t, preference, change) {
   }
 }
 function jumps(t, go) {
-  return ['bots', 'rooms', 'approvals', 'remote', 'connectors', 'webSettings', 'home'].map((name, i) => ({
-    label: t(name), accelerator: 'CmdOrCtrl+' + (i + 1), click: () => go(name === 'home' ? '/' : name === 'webSettings' ? '/settings' : '/' + name)
+  return ['bots', 'home'].map((name, i) => ({
+    label: t(name), accelerator: 'CmdOrCtrl+' + (i + 1), click: () => go(name === 'home' ? '/' : '/' + name)
   }))
 }
 function install(Menu, { t, go, settings, language, change, quit, navigate, sso }) {

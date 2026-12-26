@@ -37,6 +37,7 @@ test('Help links replace only the workspace hash and use the configured origin a
   for (const topic of ['docs', 'assistant']) {
     const route = 'help/' + topic
     assert.ok(service.deepLinks.routes.includes(route))
+    assert.ok(JSON.parse(fs.readFileSync('spec/service.blastospec', 'utf8')).deepLinks.routes.includes(route))
     const link = parse('blasto-bots://' + route)
     assert.deepEqual(link, { kind: 'view', path: '#' + route })
     assert.equal(navigationURL(origin, current + '#old', link.path), current + '#' + route)

@@ -120,9 +120,11 @@ function ssoManager({
   const current = () => session && session.workspace === origin() ? session : null
   const core = () => found && found.origin === origin() ? found.core : null
 
-  function save(next) {
+  /** Saves a session. A renewal is marked, and an ended session is passed along so that only its account changes. */
+  function save(next, renewed = false) {
+    const last = next ? null : session
     session = next
-    vault.save(next)
+    vault.save(next, { renewed, ended: last })
   }
   function forget() {
     cancel()
@@ -220,8 +222,7 @@ function ssoManager({
   function takeNewer(active) {
     const tokens = newer(active)
     if (!tokens) return null
-    session = { ...active, ...tokens }
-    vault.save(session)
+    save({ ...active, ...tokens }, true)
     return session
   }
 
@@ -256,7 +257,7 @@ function ssoManager({
       return !error.refused && Date.now() < active.expires ? active.access : null
     }
     if (session !== active) return null
-    save(next)
+    save(next, true)
     return next.access
   }
   /** The access token for the current workspace, or a promise of it while Core renews it. */

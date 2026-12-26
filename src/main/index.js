@@ -292,7 +292,7 @@ function newerTokens(active) {
     return { access, refresh, idToken, expires, clientId }
   } catch { return undefined }
 }
-function rememberSession(session) {
+function rememberSession(session, makeActive = true) {
   if (!session?.access || !accounts) return
   accounts.upsert({
     baseUrl: session.workspace, coreUrl: session.issuer, email: session.email || session.sub,
@@ -301,7 +301,7 @@ function rememberSession(session) {
     tokens: {
       accessToken: session.access, refreshToken: session.refresh, expiresAt: session.expires, idToken: session.idToken
     }
-  })
+  }, makeActive)
 }
 function applyAccount(account) {
   if (!account) return false
@@ -623,16 +623,17 @@ function ready() {
         if (shared && (!read().configured || !origin() || shared.workspace === origin())) return shared
         return vault.read()
       },
-      save: value => {
+      save: (value, { renewed = false, ended } = {}) => {
         vault.save(value)
         if (value) {
-          rememberSession(value)
+          // Renewing in the background must not undo an account switch made in another app.
+          rememberSession(value, !renewed)
           adoptedShared = true
           return
         }
         if (!preserveSharedAccount) {
-          const match = accounts?.snapshot().accounts.find(account => account.baseUrl === origin()) || accounts?.active()
-          dropSharedAccount(match)
+          // Two people can use the same workspace, so remove only the account whose session ended.
+          dropSharedAccount(ended ? accounts?.find(ended) : accounts?.active())
         }
       }
     },

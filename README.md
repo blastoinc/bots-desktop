@@ -1,10 +1,10 @@
 # Blasto Bots Desktop
 
-Blasto Inc’s Electron client for [Blasto Bots](https://github.com/blastoinc/bots) runs on macOS, Windows and Linux. The default workspace is https://bots.blasto.dev.
+Blasto Inc’s Electron client for [Blasto Bots](https://github.com/blastoinc/bots) runs on macOS, Windows and Linux. Each customer enters the URL of their self-hosted Blasto stack.
 
 ## Get started
 
-Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, confirm the HTTPS origin of a workspace you trust. Choose **Check connection** to probe the service, then **Connect** to sign in. The probe is optional because some deployments require authentication.
+Public downloads are [not available yet](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, enter your self-hosted Blasto URL and choose **Sign in with Blasto Core**. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. **More options** holds connection checks, workspace sign-in without Core, language and appearance.
 
 | Action | Shortcut |
 | --- | --- |
@@ -45,7 +45,7 @@ The client expects JSON from three same-origin GET endpoints. It recognizes capa
 
 ## Recovery and privacy
 
-Settings live in Electron’s user data directory in `settings.json`. The app keeps six recent origins. Three successive unclean launches detected within 30 seconds of each respective start trigger recovery. Retry the workspace or reset preferences. Reset clears recent origins, appearance, language and saved bounds. Browser cookies and site data persist in the Blasto session. Sign out of the workspace before switching accounts. With [shared Blasto Core sign-in](docs/WEB_PARITY.md#shared-blasto-core-sign-in), the session is stored separately, encrypted by the OS, and signing out ends it in every Blasto app.
+Settings live in Electron’s user data directory in `settings.json`. The app keeps six recent origins and the last entered Blasto URL. Three successive unclean launches detected within 30 seconds of each respective start trigger recovery. Retry the workspace or reset preferences. Reset clears recent origins, appearance, language and saved bounds. Browser cookies and site data persist in the Blasto session. Shared accounts live in the OS Blasto directory so every Blasto desktop app can restore the same login. With [shared Blasto Core sign-in](docs/WEB_PARITY.md#shared-blasto-core-sign-in), tokens stay in the main process and signing out ends the Core session.
 
 ## Development
 

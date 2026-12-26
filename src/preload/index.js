@@ -53,6 +53,14 @@ function installBridge() {
       expand: value => invoke('switch', value === true),
       launch: (id, browser) => invoke('switch', { id, browser })
     })
+    contextBridge.exposeInMainWorld('accountSwitcher', {
+      subscribe: callback => subscribe('accounts', callback),
+      expand: value => invoke('account', { expand: value === true }),
+      activate: id => invoke('account', { activate: id }),
+      add: () => invoke('account', { add: true }),
+      signOut: () => invoke('account', { signOut: true }),
+      signOutAll: () => invoke('account', { signOutAll: true })
+    })
     return
   }
   if (typeof window !== 'undefined' && ['https:', 'http:'].includes(location.protocol)) {
@@ -119,6 +127,8 @@ function installBridge() {
       check: origin => invoke('check', origin),
       /** @param {string} origin @returns {Promise<boolean>} */
       connect: origin => invoke('connect', origin),
+      /** @param {string} origin @returns {Promise<object>} */
+      signIn: origin => invoke('signIn', origin),
       /** @returns {Promise<void>} */
       reset: () => invoke('reset')
     } : {})

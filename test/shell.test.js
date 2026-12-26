@@ -12,10 +12,10 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 /** Runs shell.js against stub nodes for the selectors it uses. */
 async function open(state = {}, api = {}) {
   const nodes = {}
-  const node = selector => nodes[selector] ??= { dataset: {}, textContent: '', hidden: false, append() {} }
+  const node = selector => nodes[selector] ??= { dataset: {}, textContent: '', hidden: false, append() {}, setAttribute() {} }
   const document = { documentElement: { setAttribute() {} }, querySelector: node, querySelectorAll: () => [] }
   const data = {
-    preference: 'auto', theme_preference: 'system', workspaceUrl: 'https://bots.blasto.dev', recentWorkspaces: [],
+    preference: 'auto', theme_preference: 'system', workspaceUrl: null, lastBlastoUrl: 'https://bots.tenant.test', recentWorkspaces: [],
     safe: false, mode: 'welcome', language: 'en', strings, ...state
   }
   const calls = []
@@ -28,8 +28,11 @@ async function open(state = {}, api = {}) {
 
 test('the shell keeps every control labeled and its strict policy', () => {
   assert.ok(html.includes("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"))
-  for (const id of ['url', 'language']) assert.match(html, new RegExp(`<label for="${id}" data-text="${id}">`))
-  for (const id of ['connect', 'check', 'reset', 'retry', 'recent']) assert.ok(html.includes(`id="${id}"`), id)
+  assert.match(html, /<label for="url" data-text="blastoUrl">/)
+  assert.match(html, /<label for="language" data-text="language">/)
+  for (const id of ['connect', 'check', 'reset', 'retry', 'recent', 'more', 'advanced', 'workspace']) assert.ok(html.includes(`id="${id}"`), id)
+  assert.match(html, /id="advanced" hidden/)
+  assert.match(html, /id="more"[^>]*aria-expanded="false"/)
   for (const theme of ['system', 'light', 'dark']) assert.ok(html.includes(`data-theme-choice="${theme}"`), theme)
   assert.match(html, /role="group" aria-labelledby="theme-label"/)
   assert.doesNotMatch(html, /style=|<script>/)
@@ -47,8 +50,9 @@ test('welcome and preferences show only a title, offline and recovery add one li
     assert.equal($('h1').textContent, title)
     assert.equal($('#hint').textContent, hint)
     assert.equal($('#hint').hidden, !hint)
-    assert.equal($('#connect').textContent, connect)
+    assert.equal($('#connect').textContent, strings.ssoSignIn)
     assert.equal($('#reset').hidden, !state.safe)
+    assert.equal($('#advanced').hidden, true)
     assert.equal($('main').hidden, false)
     $('#reset').onclick()
     assert.deepEqual(calls, ['reset'])
@@ -83,6 +87,7 @@ test('a check reports one short result and an edit discards a stale one', async 
 test('connect explains a bad address and failed preferences can be retried', async () => {
   let fail = true
   const { $, data } = await open({}, {
+    signIn: async () => ({ ok: false, message: strings.invalid }),
     connect: async () => false,
     preferences: async () => {
       if (fail) throw Error()
@@ -91,7 +96,7 @@ test('connect explains a bad address and failed preferences can be retried', asy
   })
   await $('form').onsubmit({ preventDefault() {} })
   assert.equal($('.action-error-message').textContent, strings.invalid)
-  assert.equal($('#retry').hidden, true)
+  assert.equal($('#retry').hidden, false)
   await $('#language').onchange()
   assert.equal($('.action-error-message').textContent, strings.themeFailed)
   assert.equal($('#retry').hidden, false)

@@ -44,6 +44,8 @@ button:disabled { opacity: .6; cursor: progress }
 }
 .primary:hover { background: var(--accent-fill-hover) }
 .actions { display: flex; justify-content: center; gap: 4px; margin-top: 8px; font-size: 14px }
+#advanced { margin-top: 8px }
+#advanced > button { display: block; width: 100%; margin-top: 4px }
 .feedback { min-height: 40px; padding: 8px 0; text-align: center; font-size: 14px; color: var(--mute) }
 [role=status][data-state="busy"]::before {
   content: '';

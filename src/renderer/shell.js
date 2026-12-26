@@ -6,6 +6,7 @@ let strings
 let revision = 0
 let themePreference = 'system'
 let lastAction = null
+let moreOpen = false
 
 function paintTheme(value) {
   themePreference = value
@@ -15,7 +16,6 @@ function paintTheme(value) {
   })
 }
 
-// Only one of the status line and the error is shown at a time.
 function setStatus(text = '', state = '') {
   statusLine.textContent = text
   statusLine.dataset.state = state
@@ -30,6 +30,11 @@ function showError(message, retry = null) {
   errorBox.hidden = false
 }
 
+function paintMore() {
+  $('#advanced').hidden = !moreOpen
+  $('#more').setAttribute('aria-expanded', moreOpen)
+}
+
 function render(data) {
   strings = data.strings
   document.documentElement.lang = data.language
@@ -37,13 +42,14 @@ function render(data) {
     node.textContent = strings[node.dataset.text]
   })
   const hint = data.safe ? strings.warning : data.mode === 'offline' ? strings.failed : ''
-  $('h1').textContent = data.safe ? strings.safe : strings[data.mode]
+  $('h1').textContent = data.safe ? strings.safe : data.mode === 'settings' ? strings.settings : strings.welcome
   $('#hint').textContent = hint
   $('#hint').hidden = !hint
   $('#reset').hidden = !data.safe
-  $('#connect').textContent = hint ? strings.retry : strings.connect
+  $('#connect').textContent = strings.ssoSignIn
   $('#language').value = data.preference
   paintTheme(data.theme_preference || data.theme || 'system')
+  paintMore()
   setStatus()
   revision++
 }
@@ -62,7 +68,6 @@ async function savePreferences() {
   }
 }
 
-/** Runs one workspace action. Editing the address meanwhile discards its result. */
 async function run(button, message, action) {
   const current = ++revision
   button.disabled = true
@@ -71,7 +76,7 @@ async function run(button, message, action) {
     const finish = await action($('#url').value.trim())
     if (revision === current) finish()
   } catch {
-    if (revision === current) showError(strings.failed)
+    if (revision === current) showError(strings.failed, () => run(button, message, action))
   } finally {
     button.disabled = false
   }
@@ -81,7 +86,7 @@ api.onLocaleChanged(() => api.settings().then(render))
 api.onThemeChanged(detail => paintTheme(detail.theme_preference || detail.source || 'system'))
 api.settings().then(data => {
   render(data)
-  $('#url').value = data.workspaceUrl
+  $('#url').value = data.lastBlastoUrl || data.workspaceUrl || ''
   for (const url of data.recentWorkspaces) $('#recent').append(new Option(url, url))
   $('main').hidden = false
 })
@@ -98,14 +103,25 @@ $('#url').oninput = () => {
 }
 $('#reset').onclick = () => api.reset()
 $('#retry').onclick = () => lastAction?.()
+$('#more').onclick = () => {
+  moreOpen = !moreOpen
+  paintMore()
+}
 $('#check').onclick = () => run($('#check'), strings.checking, async url => {
   const { ok, message } = await api.check(url)
-  return () => ok ? setStatus(message, 'done') : showError(message)
+  return () => ok ? setStatus(message, 'done') : showError(message, () => $('#check').onclick())
+})
+$('#workspace').onclick = () => run($('#workspace'), strings.connecting, async url => {
+  const connected = await api.connect(url)
+  return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid, () => $('#workspace').onclick())
 })
 $('form').onsubmit = event => {
   event.preventDefault()
   return run($('#connect'), strings.connecting, async url => {
-    const connected = await api.connect(url)
-    return () => connected ? setStatus(strings.connecting, 'busy') : showError(strings.invalid)
+    const result = await api.signIn(url)
+    return () => {
+      if (result?.ok) return setStatus(strings.connecting, 'busy')
+      showError(result?.message || strings.ssoFailed, () => $('form').onsubmit({ preventDefault() {} }))
+    }
   })
 }

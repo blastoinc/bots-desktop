@@ -17,31 +17,37 @@
       <p id="hint" role="alert" hidden></p>
     </header>
     <form>
-      <label for="url" data-text="url"></label>
-      <input id="url" list="recent" autocomplete="off">
-      <datalist id="recent"></datalist>
-      <button id="connect" class="primary"></button>
+      <div id="login">
+        <label for="url" data-text="blastoUrl"></label>
+        <input id="url" list="recent" autocomplete="url" spellcheck="false">
+        <datalist id="recent"></datalist>
+        <button id="connect" class="primary" type="submit"></button>
+      </div>
       <div class="actions">
-        <button type="button" id="check" data-text="check"></button>
+        <button type="button" id="more" data-text="moreOptions" aria-expanded="false" aria-controls="advanced"></button>
         <button type="button" id="reset" data-text="reset" hidden></button>
+      </div>
+      <div id="advanced" hidden>
+        <button type="button" id="check" data-text="check"></button>
+        <button type="button" id="workspace" data-text="continueWorkspace"></button>
+        <div class="preference">
+          <label for="language" data-text="language"></label>
+          <select id="language"><option value="auto" data-text="auto"></option><option value="en" data-text="en"></option><option value="es" data-text="es"></option></select>
+        </div>
+        <div class="preference">
+          <span data-text="theme" id="theme-label"></span>
+          <div class="theme-segmented" role="group" aria-labelledby="theme-label">
+            <button type="button" data-theme-choice="system" data-text="system"></button>
+            <button type="button" data-theme-choice="light" data-text="light"></button>
+            <button type="button" data-theme-choice="dark" data-text="dark"></button>
+          </div>
+        </div>
       </div>
       <div class="feedback">
         <p role="status"></p>
         <div class="action-error" hidden role="alert">
           <span class="action-error-message"></span>
           <button type="button" id="retry" data-text="retry" hidden></button>
-        </div>
-      </div>
-      <div class="preference">
-        <label for="language" data-text="language"></label>
-        <select id="language"><option value="auto" data-text="auto"></option><option value="en" data-text="en"></option><option value="es" data-text="es"></option></select>
-      </div>
-      <div class="preference">
-        <span data-text="theme" id="theme-label"></span>
-        <div class="theme-segmented" role="group" aria-labelledby="theme-label">
-          <button type="button" data-theme-choice="system" data-text="system"></button>
-          <button type="button" data-theme-choice="light" data-text="light"></button>
-          <button type="button" data-theme-choice="dark" data-text="dark"></button>
         </div>
       </div>
     </form>

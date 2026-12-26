@@ -8,9 +8,23 @@
 @media (max-width: 767px) { :root { --left: 12px } }
 body { margin: 0; background: transparent }
 header {
-  display: flex; height: 48px; padding: 6px var(--left);
+  display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 6px var(--left);
   background: var(--rail); border-bottom: 1px solid var(--line)
 }
+#account {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent);
+  font: 600 12px/32px var(--sans); -webkit-app-region: no-drag
+}
+#account[aria-expanded=true] { outline: 2px solid var(--accent); outline-offset: 2px }
+.account-panel { position: absolute; top: 46px; right: var(--left); width: 280px; padding: 8px }
+.account-panel .who { padding: 8px 10px 12px }
+.account-panel .who strong, .account-panel .who span { display: block }
+.account-panel .who span { color: var(--mute); font-size: 13px }
+.account-panel button.row {
+  display: flex; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left; gap: 10px; align-items: center
+}
+.account-panel .meta { display: grid }
+.account-panel .meta small { color: var(--mute) }
 body > span { position: absolute; right: 16px; top: 14px; color: var(--mute) }
 button, input { border: 0; background: transparent; font: inherit; color: inherit }
 button { cursor: pointer; border-radius: 9px }

@@ -1,10 +1,11 @@
 const electron = require('electron')
 const { app, BrowserWindow, Menu, nativeTheme, ipcMain, dialog, shell, Notification, session, screen } = electron
 const path = require('node:path')
-const { workspaceOrigin, trusted, preferences, guard, shellURL } = require('./security')
+const { workspaceOrigin, trusted, preferences, guard, shellURL, normalizeBlastoUrl } = require('./security')
 const help = require('./help')
 const links = require('./deep-links')
 const { createStore, createVault, startup } = require('./store')
+const { createSharedAccounts } = require('./accounts')
 const { dictionaries, systemLanguage, translate, formatDateTime } = require('../shared/i18n')
 const { discover } = require('./api')
 const { notifyApproval } = require('./notifications')
@@ -24,8 +25,9 @@ const { mountHeader } = require('./header')
 const { createSwitcher } = require('./switcher')
 
 let page, switcher, updateHeader
-let auth, sso
+let auth, sso, accounts
 let main, store, remote, refreshTray, client
+let addingAccount = false
 let safe = false
 let quitting = false
 let status = { online: false }
@@ -36,7 +38,7 @@ const origin = () => read().workspaceUrl
 const language = () => systemLanguage(app, read().language)
 const t = (key, args) => translate(language(), key, args)
 const now = () => formatDateTime(language(), new Date())
-const activeOrigin = () => safe || !read().configured ? null : origin()
+const activeOrigin = () => safe || addingAccount || !read().configured ? null : origin()
 const isWorkspace = contents => contents && !contents.isDestroyed() && trusted(contents.getURL(), activeOrigin())
 const asset = name => path.join(__dirname, '../../assets', name)
 
@@ -181,9 +183,14 @@ async function signOut() {
   const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/logout', {
     method: 'POST', redirect: 'error', credentials: 'include', signal: AbortSignal.timeout(10000)
   }).then(response => response.ok, () => false)])
+  dropSharedAccount()
   if (source !== activeOrigin()) return
   go()
   if (results.includes(false)) ssoMessage('ssoSignOutFailed')
+}
+function dropSharedAccount() {
+  const current = accounts?.snapshot().accounts.find(account => account.id === accounts.snapshot().activeAccountId) || accounts?.active()
+  if (current) accounts.remove(current.id)
 }
 async function poll() {
   if (safe || !read().configured || quitting) return
@@ -216,9 +223,13 @@ function windowFor(primary) {
     contents = page
     updateHeader = mountHeader(electron, win, view, switcher, () => ({
       active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()],
-      theme: read().theme_preference
+      theme: read().theme_preference, accounts: accounts?.snapshot(),
+      accountActions: { activate: switchAccount, add: addAccount, signOut: signOutAccount, signOutAll: signOutAllAccounts }
     }))
-    win.on('focus', () => switcher.refresh('focus'))
+    win.on('focus', () => {
+      switcher.refresh('focus')
+      restoreSharedLogin('focus')
+    })
   }
   win.on('page-title-updated', event => event.preventDefault())
   contents.on('did-finish-load', () => {
@@ -247,9 +258,95 @@ function windowFor(primary) {
   return win
 }
 function snapshot() {
-  const { language: preference, theme, theme_preference, workspaceUrl, recentWorkspaces } = read()
-  return { preference, theme, theme_preference, workspaceUrl, recentWorkspaces, safe, mode,
+  const { language: preference, theme, theme_preference, workspaceUrl, lastBlastoUrl, recentWorkspaces } = read()
+  return { preference, theme, theme_preference, workspaceUrl, lastBlastoUrl, recentWorkspaces, safe, mode,
     language: language(), strings: dictionaries[language()] }
+}
+function sessionFromAccount(account) {
+  if (!account?.tokens?.accessToken || !account.coreUrl) return null
+  return {
+    workspace: account.baseUrl, issuer: account.coreUrl, clientId: account.clientId || read().ssoClientId,
+    tokenUrl: account.tokenUrl || account.coreUrl + '/token', logoutUrl: account.logoutUrl || account.coreUrl + '/logout',
+    sub: account.sub || account.email, email: account.email, displayName: account.displayName, avatarUrl: account.avatarUrl,
+    access: account.tokens.accessToken, refresh: account.tokens.refreshToken, idToken: account.tokens.idToken || account.tokens.accessToken,
+    expires: account.tokens.expiresAt || 0
+  }
+}
+function rememberSession(session) {
+  if (!session?.access || !accounts) return
+  accounts.upsert({
+    baseUrl: session.workspace, coreUrl: session.issuer, email: session.email || session.sub,
+    displayName: session.displayName, avatarUrl: session.avatarUrl, sub: session.sub,
+    clientId: session.clientId, tokenUrl: session.tokenUrl, logoutUrl: session.logoutUrl,
+    tokens: {
+      accessToken: session.access, refreshToken: session.refresh, expiresAt: session.expires, idToken: session.idToken
+    }
+  })
+}
+function applyAccount(account) {
+  if (!account) return false
+  addingAccount = false
+  if (account.baseUrl !== origin() || !read().configured) connect(account.baseUrl)
+  else {
+    store.save({ configured: true, lastBlastoUrl: account.baseUrl, coreOrigin: account.coreUrl })
+  }
+  const session = sessionFromAccount(account)
+  if (session) sso.adopt(session)
+  return true
+}
+function restoreSharedLogin() {
+  if (safe || addingAccount || !accounts) return false
+  accounts.load()
+  const account = accounts.active()
+  if (!account) return false
+  const current = sso.session()
+  if (read().configured && origin() === account.baseUrl && current?.access === account.tokens.accessToken) {
+    if (account.id !== accounts.snapshot().activeAccountId) accounts.activate(account.id)
+    return true
+  }
+  applyAccount(account)
+  go()
+  poll()
+  updateHeader?.()
+  return true
+}
+async function switchAccount(id) {
+  const account = accounts.activate(id)
+  if (!account) return false
+  applyAccount(account)
+  go()
+  poll()
+  updateHeader?.()
+  return true
+}
+function addAccount() {
+  addingAccount = true
+  sso.cancel()
+  showShell('welcome')
+  updateHeader?.()
+  return true
+}
+async function signOutAccount() {
+  await signOut()
+  const next = accounts.active()
+  if (next) {
+    applyAccount(next)
+    go()
+    poll()
+  } else {
+    store.save({ configured: false })
+    showShell('welcome')
+  }
+  updateHeader?.()
+  return true
+}
+async function signOutAllAccounts() {
+  await signOut()
+  accounts.clear()
+  store.save({ configured: false })
+  showShell('welcome')
+  updateHeader?.()
+  return true
 }
 function connect(target) {
   if (target !== origin()) {
@@ -260,7 +357,8 @@ function connect(target) {
     pending = null
     status = {}
   }
-  store.save({ configured: true, workspaceUrl: target, recentWorkspaces: [target, ...read().recentWorkspaces] })
+  store.save({ configured: true, workspaceUrl: target, lastBlastoUrl: target, recentWorkspaces: [target, ...read().recentWorkspaces] })
+  addingAccount = false
   safe = false
   menus()
   setImmediate(() => {
@@ -307,14 +405,26 @@ function bindIPC() {
     return { ...snapshot(), synced }
   })
   handle('check', true, async value => {
-    const target = workspaceOrigin(value)
+    const target = normalizeBlastoUrl(value)
     if (!target) return { ok: false, message: t('invalid') }
+    store.save({ lastBlastoUrl: target })
     const result = await discover(target, client.fetch.bind(client))
     return { ok: result.online, message: t(result.online ? 'checked' : 'failed') }
   })
   handle('connect', true, value => {
-    const target = workspaceOrigin(value)
+    const target = normalizeBlastoUrl(value)
+    if (target) store.save({ lastBlastoUrl: target })
     return !!target && connect(target)
+  })
+  handle('signIn', true, async value => {
+    const target = normalizeBlastoUrl(value)
+    if (!target) return { ok: false, message: t('invalid') }
+    store.save({ lastBlastoUrl: target })
+    connect(target)
+    const started = await signIn()
+    if (started) return { ok: true }
+    if (!sso.enabled()) return { ok: false, message: t('ssoUnavailable') }
+    return { ok: false, message: t('ssoFailed') }
   })
   handle('revision', false, (value, frame, sender) => {
     if (sender === page) switcher.refresh('revision', value)
@@ -346,22 +456,36 @@ function bindIPC() {
 function ready() {
   app.setAppUserModelId('dev.blasto.bots.desktop')
   store = createStore(path.join(app.getPath('userData'), 'settings.json'))
+  accounts = createSharedAccounts()
   const boot = startup(read())
   store.save(boot)
   safe = boot.safe
   setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
   nativeTheme.themeSource = read().theme_preference
   client = session.fromPartition(partition)
+  const vault = createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage)
   sso = ssoManager({
     origin: activeOrigin, settings: read, language, request: createRequest(electron.net),
     launch: url => shell.openExternal(url), changed: menus, theme: () => currentTheme(),
-    vault: createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage),
+    vault: {
+      read: () => {
+        const account = accounts.active()
+        return sessionFromAccount(account) || vault.read()
+      },
+      save: value => {
+        vault.save(value)
+        if (value) rememberSession(value)
+      }
+    },
     done(ok) {
       if (!ok) return ssoMessage('ssoFailed')
+      rememberSession(sso.session())
+      addingAccount = false
       switcher.clear()
       go()
       poll()
       pullProfileTheme().catch(() => {})
+      updateHeader?.()
     }
   })
   switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
@@ -468,6 +592,8 @@ function ready() {
   // On macOS the native updater closes windows before app's before-quit.
   if (process.platform === 'darwin') electron.autoUpdater.on('before-quit-for-update', prepareQuit)
   app.on('will-quit', () => store.save({ started: null, crashes: 0 }))
+  accounts.watch(() => restoreSharedLogin())
+  const restored = !safe && restoreSharedLogin()
   const initial = pending
   if (initial?.kind === 'settings' || initial?.kind === 'open') pending = null
   if (!safe && initial?.kind === 'open') {
@@ -476,8 +602,8 @@ function ready() {
       poll()
     } else showShell('welcome')
     if (initial.origin !== activeOrigin()) dispatch(initial)
-  } else if (safe || !read().configured) showShell('welcome')
-  else {
+  } else if (safe || (!restored && !read().configured)) showShell('welcome')
+  else if (!restored) {
     pending = null
     if (!initial || initial.kind === 'remote') go()
     if (initial) dispatch(initial)

@@ -147,5 +147,88 @@ bridge.subscribe(data => {
     trigger.append(element('i', '', { 'aria-hidden': true }))
     trigger.onclick = () => panel ? closePanel() : show(false)
   }
-  header.replaceChildren(trigger)
+  const account = document.querySelector('#account')
+  header.replaceChildren(trigger, account)
+})
+
+const accountsApi = window.accountSwitcher
+const accountButton = document.querySelector('#account')
+let accountState = { accounts: [], activeAccountId: null, signedIn: false }
+let accountPanel
+
+function initials(account) {
+  const source = (account?.displayName || account?.email || '?').trim()
+  const parts = source.split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || '?'
+}
+
+function hostOf(url) {
+  try { return new URL(url).host } catch { return url || '' }
+}
+
+function closeAccounts() {
+  if (!accountPanel) return
+  accountPanel.remove()
+  accountPanel = null
+  accountButton.setAttribute('aria-expanded', 'false')
+  accountsApi.expand(false)
+}
+
+function paintAccountButton() {
+  const active = accountState.accounts.find(account => account.id === accountState.activeAccountId) || accountState.accounts[0]
+  accountButton.hidden = !accountState.signedIn && !accountState.accounts.length
+  if (accountButton.hidden) return closeAccounts()
+  accountButton.textContent = initials(active)
+  accountButton.setAttribute('aria-label', (accountState.strings?.accounts || 'Account') + (active ? ', ' + (active.displayName || active.email) : ''))
+  accountButton.setAttribute('aria-haspopup', 'menu')
+  accountButton.setAttribute('aria-expanded', accountPanel ? 'true' : 'false')
+}
+
+function showAccounts() {
+  closePanel()
+  closeAccounts()
+  const strings = accountState.strings || {}
+  const active = accountState.accounts.find(account => account.id === accountState.activeAccountId) || accountState.accounts[0]
+  accountPanel = element('section', '', { class: 'account-panel', role: 'menu', 'aria-label': strings.accounts || 'Account' })
+  if (active) {
+    const who = element('div', '', { class: 'who' })
+    who.append(element('strong', active.displayName || active.email), element('span', active.email), element('span', hostOf(active.baseUrl)))
+    accountPanel.append(who)
+  }
+  for (const account of accountState.accounts) {
+    if (account.id === active?.id) continue
+    const row = element('button', '', { class: 'row', role: 'menuitem' })
+    const meta = element('span', '', { class: 'meta' })
+    meta.append(element('span', account.displayName || account.email), element('small', account.email + ' · ' + hostOf(account.baseUrl)))
+    row.append(element('b', initials(account), { 'aria-hidden': true }), meta)
+    row.onclick = async () => {
+      closeAccounts()
+      await accountsApi.activate(account.id)
+    }
+    accountPanel.append(row)
+  }
+  const add = element('button', strings.addAccount || 'Add another account', { class: 'row', role: 'menuitem' })
+  add.onclick = async () => { closeAccounts(); await accountsApi.add() }
+  const out = element('button', strings.signOut || 'Sign out', { class: 'row', role: 'menuitem' })
+  out.onclick = async () => { closeAccounts(); await accountsApi.signOut() }
+  accountPanel.append(add, out)
+  if (accountState.accounts.length > 1) {
+    const all = element('button', strings.signOutAll || 'Sign out of all accounts', { class: 'row', role: 'menuitem' })
+    all.onclick = async () => { closeAccounts(); await accountsApi.signOutAll() }
+    accountPanel.append(all)
+  }
+  document.body.append(accountPanel)
+  accountButton.setAttribute('aria-expanded', 'true')
+  accountsApi.expand(true)
+}
+
+accountButton.onclick = () => accountPanel ? closeAccounts() : showAccounts()
+document.addEventListener('pointerdown', event => {
+  if (!accountPanel || accountButton.contains(event.target) || accountPanel.contains(event.target)) return
+  closeAccounts()
+})
+accountsApi.subscribe(data => {
+  accountState = data
+  if (data.language) document.documentElement.lang = data.language
+  paintAccountButton()
 })

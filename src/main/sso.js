@@ -93,10 +93,13 @@ async function exchange(request, grant, fields) {
   if (!text(data?.access_token) || !text(data.id_token) || !/^bearer$/i.test(data.token_type)) {
     throw new Error('Invalid Core token response')
   }
-  const { sub } = idClaims(data.id_token, grant)
+  const claims = idClaims(data.id_token, grant)
   const { workspace, issuer, clientId, tokenUrl, logoutUrl } = grant
+  const email = typeof claims.email === 'string' && claims.email.length <= 320 ? claims.email : claims.sub
+  const displayName = typeof claims.name === 'string' && claims.name.length <= 200 ? claims.name : email
+  const avatarUrl = typeof claims.picture === 'string' && claims.picture.length <= 2048 ? claims.picture : null
   return {
-    workspace, issuer, clientId, tokenUrl, logoutUrl, sub,
+    workspace, issuer, clientId, tokenUrl, logoutUrl, sub: claims.sub, email, displayName, avatarUrl,
     access: data.access_token, idToken: data.id_token,
     refresh: text(data.refresh_token) ? data.refresh_token : grant.refresh ?? null,
     expires: Date.now() + (data.expires_in > 0 ? data.expires_in : 300) * 1000
@@ -106,7 +109,7 @@ async function exchange(request, grant, fields) {
 function ssoManager({ origin, settings, language, request, launch, vault, changed, done, theme = () => ({}) }) {
   let found, flow, refreshing
   let session = vault.read()
-  if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access', 'idToken'].every(key => text(session?.[key])) ||
+  if (!['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access'].every(key => text(session?.[key])) ||
       !Number.isFinite(session.expires)) session = null
 
   const current = () => session && session.workspace === origin() ? session : null
@@ -119,6 +122,15 @@ function ssoManager({ origin, settings, language, request, launch, vault, change
   function forget() {
     cancel()
     if (session) save(null)
+  }
+  function adopt(next) {
+    if (!next || !['workspace', 'issuer', 'clientId', 'tokenUrl', 'sub', 'access'].every(key => text(next[key])) ||
+        !Number.isFinite(next.expires)) return false
+    save(next)
+    return true
+  }
+  function currentSession() {
+    return current()
   }
   function cancel() {
     flow?.close()
@@ -237,7 +249,7 @@ function ssoManager({ origin, settings, language, request, launch, vault, change
   }
 
   return {
-    find, signIn, signOut, token, forget, cancel,
+    find, signIn, signOut, token, forget, cancel, adopt, session: currentSession,
     enabled: () => !!core(),
     allows: url => !!core() && coreRoute(url, core().issuer),
     receive: data => flow?.method === 'protocol' && !!flow.complete?.(data)

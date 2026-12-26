@@ -29,6 +29,9 @@ let page, switcher, updateHeader
 let auth, sso, accounts
 let main, store, remote, refreshTray, client
 let addingAccount = false
+let preserveSharedAccount = false
+let signingOutAll = false
+let adoptedShared = false
 let qrAuth, qrPending, linkPending
 let safe = false
 let quitting = false
@@ -172,7 +175,9 @@ async function signIn(method) {
     ssoMessage('ssoFailed')
     return false
   }
+  preserveSharedAccount = true
   sso.forget()
+  preserveSharedAccount = false
   go(loginPath)
   return true
 }
@@ -181,18 +186,18 @@ async function signOut() {
   if (!source) return
   switcher.clear()
   remote.clear()
+  const current = accounts?.active()
   // The first call drops the token at once, so the second ends a session made in this window.
   const results = await Promise.all([sso.signOut(), client.fetch(source + '/api/logout', {
     method: 'POST', redirect: 'error', credentials: 'include', signal: AbortSignal.timeout(10000)
   }).then(response => response.ok, () => false)])
-  dropSharedAccount()
+  dropSharedAccount(current)
   if (source !== activeOrigin()) return
   go()
   if (results.includes(false)) ssoMessage('ssoSignOutFailed')
 }
-function dropSharedAccount() {
-  const current = accounts?.snapshot().accounts.find(account => account.id === accounts.snapshot().activeAccountId) || accounts?.active()
-  if (current) accounts.remove(current.id)
+function dropSharedAccount(account = accounts?.active()) {
+  if (account) accounts.remove(account.id)
 }
 async function poll() {
   if (safe || !read().configured || quitting) return
@@ -296,17 +301,31 @@ function applyAccount(account) {
     store.save({ configured: true, lastBlastoUrl: account.baseUrl, coreOrigin: account.coreUrl })
   }
   const session = sessionFromAccount(account)
-  if (session) sso.adopt(session)
+  if (session) {
+    sso.adopt(session)
+    adoptedShared = true
+  }
+  return true
+}
+function clearAdoptedSharedLogin() {
+  if (!adoptedShared) return false
+  adoptedShared = false
+  sso.forget()
+  store.save({ configured: false })
+  showShell('welcome')
+  updateHeader?.()
   return true
 }
 function restoreSharedLogin() {
-  if (safe || addingAccount || !accounts) return false
+  if (safe || addingAccount || signingOutAll || !accounts) return false
   accounts.load()
   const account = accounts.active()
-  if (!account) return false
+  if (!account) return clearAdoptedSharedLogin()
+  if (read().configured && origin() && origin() !== account.baseUrl) return false
   const current = sso.session()
   if (read().configured && origin() === account.baseUrl && current?.access === account.tokens.accessToken) {
     if (account.id !== accounts.snapshot().activeAccountId) accounts.activate(account.id)
+    adoptedShared = true
     return true
   }
   applyAccount(account)
@@ -346,9 +365,19 @@ async function signOutAccount() {
   return true
 }
 async function signOutAllAccounts() {
-  await signOut()
+  signingOutAll = true
+  const saved = [...(accounts?.snapshot().accounts || [])]
+  for (const account of saved) {
+    applyAccount(account)
+    await signOut()
+  }
   accounts.clear()
+  adoptedShared = false
+  preserveSharedAccount = true
+  sso.forget()
+  preserveSharedAccount = false
   store.save({ configured: false })
+  signingOutAll = false
   showShell('welcome')
   updateHeader?.()
   return true
@@ -383,6 +412,7 @@ async function pollApproveQr() {
     })
     if (!session || !sso.adopt(session)) return { ok: false, message: t('ssoFailed') }
     rememberSession(session)
+    adoptedShared = true
     qrPending = null
     addingAccount = false
     switcher.clear()
@@ -449,7 +479,10 @@ function connect(target) {
   if (target !== origin()) {
     switcher.clear()
     remote.clear()
+    preserveSharedAccount = true
     sso.forget()
+    preserveSharedAccount = false
+    adoptedShared = false
     store.save({ coreOrigin: null, ssoClientId: null })
     pending = null
     status = {}
@@ -533,7 +566,9 @@ function bindIPC() {
   handle('reset', true, () => {
     switcher.clear()
     remote.clear()
+    preserveSharedAccount = true
     sso.forget()
+    preserveSharedAccount = false
     store.reset()
     safe = false
     pending = null
@@ -573,11 +608,21 @@ function ready() {
     vault: {
       read: () => {
         const account = accounts.active()
-        return sessionFromAccount(account) || vault.read()
+        const shared = sessionFromAccount(account)
+        if (shared && (!read().configured || !origin() || shared.workspace === origin())) return shared
+        return vault.read()
       },
       save: value => {
         vault.save(value)
-        if (value) rememberSession(value)
+        if (value) {
+          rememberSession(value)
+          adoptedShared = true
+          return
+        }
+        if (!preserveSharedAccount) {
+          const match = accounts?.snapshot().accounts.find(account => account.baseUrl === origin()) || accounts?.active()
+          dropSharedAccount(match)
+        }
       }
     },
     done(ok) {

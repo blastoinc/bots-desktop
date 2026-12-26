@@ -51,4 +51,4 @@ Settings live in Electron’s user data directory in `settings.json`. The app ke
 
 Use Node 22 and CommonJS. GitHub Actions installs dependencies, checks syntax, runs Node tests and packages installers. Keep tests, builds and Electron launches on CI. Local asset regeneration uses `node scripts/generate-icons.js`. Check individual files with `node --check`.
 
-See the [service contract](spec/service.json), [language contract](spec/i18n.json), [release guide](docs/DESKTOP_RELEASE.md) and [signing setup](docs/CODE_SIGNING.md).
+See the [service contract](spec/service.blastospec), [language contract](spec/i18n.json), [release guide](docs/DESKTOP_RELEASE.md) and [signing setup](docs/CODE_SIGNING.md).

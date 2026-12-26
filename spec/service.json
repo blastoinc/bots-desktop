@@ -18,6 +18,13 @@
     "routes": ["open?origin=<encoded-origin>", "bot/<id>", "room/<id>", "approval/<id>", "remote/<sessionId>", "settings", "home", "bots", "auth/callback", "help/docs", "help/assistant"],
     "idPattern": "^[A-Za-z0-9_-]{1,128}$"
   },
+  "navigation": {
+    "menu": ["bots", "home"],
+    "tray": ["bots", "home"],
+    "shortcuts": {"bots": "CmdOrCtrl+1", "home": "CmdOrCtrl+2"},
+    "views": ["/", "/bots"],
+    "localSettings": {"menu": "CmdOrCtrl+,", "deepLink": "settings"}
+  },
   "webParity": {
     "views": ["/", "/bots"],
     "help": {

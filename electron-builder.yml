@@ -20,10 +20,8 @@ protocols:
   - name: Blasto Bots
     schemes: [blasto-bots]
 publish:
-  provider: github
-  owner: blastoinc
-  repo: bots-desktop
-  releaseType: draft
+  provider: generic
+  url: https://downloads.blasto.dev/bots-desktop
 mac:
   extendInfo:
     NSMicrophoneUsageDescription: "Voice chat in Blasto Bots / Chat de voz en Blasto Bots"

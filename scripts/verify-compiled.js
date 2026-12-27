@@ -2,7 +2,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const compiled = ['main.js', 'preload.js', 'renderer/shell.html', 'renderer/shell.js', 'renderer/shell.css',
-  'renderer/tokens.css', 'renderer/switcher.html', 'renderer/switcher.js', 'renderer/switcher.css']
+  'renderer/tokens.css', 'renderer/switcher.html', 'renderer/switcher.js', 'renderer/switcher.css',
+  'renderer/fonts/geist.woff2', 'renderer/fonts/geist-LICENSE.txt']
   .map(name => `dist-app/${name}`)
 const packaged = [...compiled, 'package.json', 'assets/icon-256.png', 'assets/tray-icon.png',
   ...['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => 'assets/' + id + '.svg')]

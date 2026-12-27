@@ -26,6 +26,10 @@ test('discovery tolerates additive capabilities and missing endpoints', async ()
   assert.deepEqual(result, { capabilities: supported, online: true, active: 1, pending: 1 })
   const failed = await discover(origin, async () => { throw Error() })
   assert.deepEqual(failed, { online: false, active: null, pending: null, capabilities: [] })
+  // The web workspace lists bots without a status and sends no approvals.
+  payloads.state = { bots: [{ id: 'a' }, { id: 'b' }] }
+  const unknown = await discover(origin, async url => ({ ok: true, json: async () => payloads[url.split('/').pop()] }))
+  assert.deepEqual([unknown.active, unknown.pending], [null, null])
   await assert.rejects(discover('file:///test'))
 })
 
@@ -35,7 +39,9 @@ test('tray displays status and routes all shortcuts', () => {
   assert.ok(menu.some(item => item.label === 'Bots activos · 7'))
   assert.ok(menu.some(item => item.label === 'Aprobaciones pendientes · 3'))
   menu.filter(item => item.accelerator).forEach(item => item.click())
-  assert.deepEqual(routes, ['/bots', '/'])
+  assert.deepEqual(routes, ['/'])
+  const unknown = trayMenu({ t }, origin, { online: true, active: null, pending: null })
+  assert.equal(unknown.some(item => /·/.test(item.label)), false)
 })
 
 test('notification actions only open a review once', () => {
@@ -52,7 +58,7 @@ test('notification actions only open a review once', () => {
   assert.deepEqual(paths, [])
   instance.emit('action')
   instance.emit('click')
-  assert.deepEqual(paths, ['/approvals/abc'])
+  assert.deepEqual(paths, ['/'])
 })
 
 test('remote sessions reuse windows and invalidate on workspace change', () => {

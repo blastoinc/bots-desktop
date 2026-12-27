@@ -19,6 +19,7 @@
     "Accept-Language": {"en": "en-US,en;q=0.9", "es": "es-ES,es;q=0.9"},
     "bridge": "blastoDesktop.onLocaleChanged",
     "event": "blasto:locale-change",
+    "documentLang": "Owned by the workspace. An account can have its own language",
     "reload": false
   }
 }

@@ -21,7 +21,7 @@ function parseAuthCallback(value, base = callback) {
 function completionPage(lang, message, theme = {}) {
   const dark = theme.resolved === 'dark' || (theme.theme_preference !== 'light' && theme.dark)
   const { bg, ink } = palettes[dark ? 'dark' : 'light']
-  const font = dark ? 'Geist,Inter,system-ui,sans-serif' : "'Source Serif 4',ui-serif,'Noto Serif',Georgia,serif"
+  const font = "'Source Serif 4','Source Serif Pro',ui-serif,'Noto Serif',Georgia,serif"
   return '<!doctype html><html lang="' + lang + '" data-theme="' + (dark ? 'dark' : 'light') + '"><head><meta charset="utf-8"><title>' +
     message + '</title><style>:root{color-scheme:' + (dark ? 'dark' : 'light') + '}body{margin:0;min-height:100vh;display:grid;place-items:center;background:' +
     bg + ';color:' + ink + ';font:500 22px/1.4 ' + font + '}p{margin:0;padding:24px;max-width:480px;text-align:center}</style></head><body><main><p>' +

@@ -57,11 +57,11 @@ async function handoff(row, probe, open, current, browser = false) {
 
 // One active workspace session. Invalidation also revokes pending fetches and OS probes.
 function createSwitcher(origin, request, changed, now = Date.now) {
-  let cache, source, last, account, suspended = false, generation = 0
+  let cache, source, last, suspended = false, generation = 0
   const rows = () => source === origin() && !suspended ? cache?.entitled_apps || [] : []
   function clear(block = suspended && source === origin()) {
     generation++
-    cache = account = null
+    cache = null
     last = now()
     source = origin()
     suspended = block
@@ -75,7 +75,8 @@ function createSwitcher(origin, request, changed, now = Date.now) {
     }
     if (!target) return
     if (reason === 'focus' && last != null && now() - last < 60000) return
-    if (reason === 'revision' && (!Number.isSafeInteger(revision) || revision <= (cache?.revision ?? -1))) return
+    // The revision is a hash of the app list, so any other value means that the list changed.
+    if (reason === 'revision' && (!Number.isSafeInteger(revision) || revision === cache?.revision)) return
     last = now()
     const ticket = ++generation
     const stale = () => ticket !== generation || target !== origin()
@@ -96,9 +97,6 @@ function createSwitcher(origin, request, changed, now = Date.now) {
       if (path === '/api/entitlements' && !body?.switcher) continue
       const next = parsePayload(body)
       if (!next) return clear(suspended)
-      const identity = JSON.stringify([body.tenant_id, body.user_sub])
-      if (cache && account === identity && next.revision < cache.revision) return
-      account = identity
       cache = next
       suspended = false
       changed()

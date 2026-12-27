@@ -23,10 +23,10 @@ function paintFind(dialog) {
     (document.documentElement?.dataset.theme !== 'light' &&
       typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
   // A sandboxed preload cannot load src/shared/theme.js, so these repeat its palettes.
-  const ink = dark ? '#eeece4' : '#1f1e1d'
-  const surface = dark ? '#30302d' : '#ffffff'
-  const line = dark ? 'rgba(238,236,228,.15)' : 'rgba(31,30,29,.16)'
-  const shadow = dark ? '0 12px 40px rgba(0,0,0,.35)' : '0 8px 32px rgba(31,30,29,.12)'
+  const ink = dark ? '#efece6' : '#141413'
+  const surface = dark ? '#262624' : '#ffffff'
+  const line = dark ? 'rgba(239,236,230,.15)' : 'rgba(20,20,19,.16)'
+  const shadow = dark ? '0 12px 40px rgba(0,0,0,.35)' : '0 8px 32px rgba(20,20,19,.12)'
   dialog.style.cssText = `padding:8px;border:1px solid ${line};border-radius:14px;background:${surface};color:${ink};box-shadow:${shadow};font:14px/1.5 Geist,Inter,system-ui,sans-serif`
   for (const node of dialog.querySelectorAll('input,button')) {
     const border = node.tagName === 'INPUT' ? `1px solid ${line}` : '0'
@@ -101,7 +101,7 @@ function installBridge() {
   })
   subscribe('locale', language => {
     if (search?.open) search.close()
-    document.documentElement.lang = language
+    // Leave the lang of the page alone. The workspace reads it as state, and an account can have its own language.
     window.dispatchEvent(new CustomEvent('blasto:locale-change', { detail: { language } }))
   })
   subscribe('theme', detail => window.dispatchEvent(new CustomEvent('blasto:theme-change', { detail })))

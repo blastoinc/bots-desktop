@@ -9,39 +9,41 @@ Customers download published versions from [blasto.dev/download](https://blasto.
 | Action | Shortcut |
 | --- | --- |
 | Workspace settings, language and appearance | Cmd/Ctrl + , |
-| Bots | Cmd/Ctrl + 1 |
-| Workspace home | Cmd/Ctrl + 2 |
+| Workspace home | Cmd/Ctrl + 1 |
 | Find in page | Cmd/Ctrl + F |
 | Back and forward | Cmd/Ctrl + [ and ] |
 | Documentation | F1 |
 | Help Assistant | Cmd/Ctrl + Shift + H |
 | Quit | Cmd/Ctrl + Q |
 
-Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. An ellipsis means a count is unavailable. English and Spanish follow system preferences unless explicitly selected. Appearance follows `theme_preference`: System, Light or Dark.
+Closing the main window keeps the app in the tray. Open it again from the tray or by launching the app. The tray refreshes once a minute. It shows active bots and pending approvals only when the workspace reports those counts. English and Spanish follow system preferences unless explicitly selected. Appearance follows `theme_preference`: System, Light or Dark.
 
 ## Workspace integration
 
 See the [web integration contract](docs/WEB_PARITY.md) for language, theme, sign-in and navigation. The web client can also use these methods on `window.blastoDesktop`. Each takes a string ID and returns a promise of a boolean.
 
-- `notifyApproval(id)` displays a native review request. Clicking it opens the approval page. Only the workspace can make approval decisions.
-- `popOut(sessionId)` opens or focuses a live browser or desktop session.
-- `focusRemote(sessionId)` focuses an existing session.
+- `notifyApproval(id)` displays a native review request. Clicking it brings the workspace forward, where the chat shows the approval. Only the workspace can make approval decisions.
+- `popOut(sessionId)` opens or focuses the workspace page `/remote/{sessionId}` in its own window.
+- `focusRemote(sessionId)` focuses an existing session window.
+
+The current web workspace is one page and has no `/remote` page, so it does not call the last two.
 
 The **Help** menu opens the documentation frozen with your version of Blasto Bots and the Help Assistant powered by Blasto Core. Both open inside the workspace.
 
 | Link | Destination |
 | --- | --- |
-| `blasto-bots://bot/123` | /bots/123 |
-| `blasto-bots://room/team` | /rooms/team |
-| `blasto-bots://approval/42` | /approvals/42 |
-| `blasto-bots://remote/abc` | /remote/abc in a separate window |
+| `blasto-bots://home` or `blasto-bots://bots` | The workspace |
+| `blasto-bots://bot/123` | The workspace |
+| `blasto-bots://room/team` | The workspace |
+| `blasto-bots://approval/42` | The workspace |
+| `blasto-bots://remote/abc` | The workspace |
 | `blasto-bots://help/docs` | `#help/docs` |
 | `blasto-bots://help/assistant` | `#help/assistant` |
 | `blasto-bots://settings` | Local preferences |
 
-IDs accept up to 128 ASCII letters, digits, underscores and hyphens. Links use the selected origin. External HTTPS and mail links open in the system handler. Cross-origin redirects are blocked, except to the sign-in and sign-out pages of the workspace's Blasto Core.
+IDs accept up to 128 ASCII letters, digits, underscores and hyphens. The web workspace has no address for a single bot, room, approval or session, so these links bring the workspace forward and keep the open chat. Links use the selected origin. External HTTPS and mail links open in the system handler. Cross-origin redirects are blocked, except to the sign-in and sign-out pages of the workspace's Blasto Core.
 
-The client expects JSON from three same-origin GET endpoints. It recognizes capability names in an array or enabled-key map at the root or under `capabilities` at `/api/capabilities`. A successful JSON object from `/api/health` indicates connectivity unless it reports failure. At `/api/state`, the client reads `activeBotCount` and `pendingApprovalCount` or counts statuses in `bots` and `approvals`, optionally under `state`. The route and payload conventions above are integration assumptions to verify against the deployed service.
+The client expects JSON from three same-origin GET endpoints. It recognizes capability names in an array or enabled-key map at the root or under `capabilities` at `/api/capabilities`. A successful JSON object from `/api/health` indicates connectivity unless it reports failure. At `/api/state`, the client reads `activeBotCount` and `pendingApprovalCount` or counts statuses in `bots` and `approvals`, optionally under `state`. Without them the tray shows no count. The route and payload conventions above are integration assumptions to verify against the deployed service.
 
 ## Recovery and privacy
 

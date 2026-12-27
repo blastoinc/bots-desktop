@@ -70,9 +70,9 @@ test('dropped local files cannot navigate a window or open externally', () => {
   }
 })
 
-test('strict deep links map to review and session routes', () => {
+test('strict deep links open the workspace page', () => {
   for (const kind of ['bot', 'room', 'approval', 'remote']) {
-    assert.equal(parse('blasto-bots://' + kind + '/A_1-2').path, '/' + kind + (kind === 'remote' ? '' : 's') + '/A_1-2')
+    assert.deepEqual(parse('blasto-bots://' + kind + '/A_1-2'), { kind, id: 'A_1-2', path: '/' })
   }
   assert.equal(parse('blasto-bots://settings').kind, 'settings')
   for (const bad of ['bot/', 'bot/..', 'bot/%2f', 'room/a?b', 'settings/x', 'approval/a/approve', 'remote/' + 'x'.repeat(129)]) {

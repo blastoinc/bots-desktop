@@ -50,7 +50,7 @@ test('app archives and bundles are read in full', t => {
   for (const [name, data] of files) assert.equal(data.toString(), contents(name).toString())
   assert.deepEqual(problems(files, packaged), [])
 
-  fs.mkdirSync(path.join(root, 'out/renderer'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'out/renderer/fonts'), { recursive: true })
   for (const name of compiled) fs.writeFileSync(path.join(root, name.replace('dist-app', 'out')), contents(name))
   assert.deepEqual(problems(readDir(path.join(root, 'out')), compiled), [])
 })

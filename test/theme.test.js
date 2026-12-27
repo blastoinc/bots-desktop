@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const { palettes, choose, resolved, canvasColor, argument, fromArgv, payload } = require('../src/shared/theme')
 const { startLoopbackAuth } = require('../src/main/auth')
-const { readProfileTheme, writeProfileTheme, themePath } = require('../src/main/theme')
+const { readProfileTheme, writeProfileTheme, themePath, themeCookie, cookieTheme } = require('../src/main/theme')
 const { preferences } = require('../src/main/security')
 const service = require('../spec/service.json')
 const blastospec = JSON.parse(fs.readFileSync('spec/theme.blastospec', 'utf8'))
@@ -16,7 +16,7 @@ test('theme_preference resolves system, light and dark without a flash default',
   assert.equal(resolved('system', true), 'dark')
   assert.equal(resolved('system', false), 'light')
   assert.equal(resolved('light', true), 'light')
-  assert.equal(canvasColor('dark', false), '#262624')
+  assert.equal(canvasColor('dark', false), '#1a1a19')
   assert.equal(canvasColor('light', true), '#faf9f5')
   assert.equal(argument('dark'), '--blasto-theme=dark')
   assert.equal(fromArgv(['--blasto-theme=light']), 'light')
@@ -41,6 +41,30 @@ test('workspace profile theme stays additive and ignores unknown payloads', asyn
   assert.equal(service.webParity.themePreference.setting, 'theme_preference')
   assert.equal(blastospec.profile.endpoint, themePath)
   assert.ok(service.webParity.webEndpoints.includes(themePath))
+})
+
+test('the web client and desktop share the theme cookie', () => {
+  const hosted = themeCookie(origin, 'dark')
+  assert.ok(hosted.expirationDate > Date.now() / 1000 + 31000000)
+  assert.deepEqual({ ...hosted, expirationDate: 0 }, {
+    url: origin, name: 'blasto_theme_preference', value: 'dark', path: '/', sameSite: 'lax', secure: true,
+    domain: '.blasto.dev', expirationDate: 0
+  })
+  for (const [own, secure] of [['https://team.example:8443', true], ['http://localhost:8787', false], ['https://notblasto.dev', true]]) {
+    const cookie = themeCookie(own, 'light')
+    assert.equal(Object.hasOwn(cookie, 'domain'), false, own)
+    assert.equal(cookie.secure, secure, own)
+  }
+  const cookie = { name: 'blasto_theme_preference', value: 'light', domain: '.blasto.dev', hostOnly: false }
+  assert.equal(cookieTheme(cookie, origin), 'light')
+  assert.equal(cookieTheme({ ...cookie, domain: 'team.example', hostOnly: true }, 'https://team.example:8443'), 'light')
+  for (const [changed, target] of [[{ name: 'session' }, origin], [{ value: 'sepia' }, origin], [{}, null],
+    [{}, 'https://notblasto.dev'], [{ domain: 'blasto.dev', hostOnly: true }, origin]]) {
+    assert.equal(cookieTheme({ ...cookie, ...changed }, target), null)
+  }
+  const main = fs.readFileSync('src/main/index.js', 'utf8')
+  assert.match(main, /client\.cookies\.set\(themeCookie\(/)
+  assert.match(main, /client\.cookies\.on\('changed'/)
 })
 
 const read = file => fs.readFileSync(file, 'utf8')
@@ -68,6 +92,7 @@ test('Warm Light and Focused Dark match in the spec, main process and renderer',
   assert.deepEqual(Object.keys(css.light).sort(), Object.keys(css.dark).sort())
   assert.match(tokens, /--rail: var\(--side\)/)
   assert.match(tokens, /--card: var\(--raise\)/)
+  assert.match(tokens, /--display: 'Source Serif 4'/)
   for (const file of ['src/renderer/tokens.css', 'src/renderer/shell.css', 'src/renderer/switcher.css',
     'src/main/auth.js', 'src/preload/index.js', 'src/shared/theme.js']) assert.doesNotMatch(read(file), legacy, file)
   const preload = read('src/preload/index.js')
@@ -82,11 +107,18 @@ test('Warm Light and Focused Dark match in the spec, main process and renderer',
   }
 })
 
+test('Geist ships with the app and never loads from the network', () => {
+  const [, font] = /@font-face \{ font-family: 'Geist'; src: url\('([^']+)'\)/.exec(tokens)
+  assert.equal(fs.readFileSync('src/renderer/' + font).toString('ascii', 0, 4), 'wOF2')
+  assert.match(read('src/renderer/fonts/geist-LICENSE.txt'), /SIL OPEN FONT LICENSE/i)
+  assert.doesNotMatch(tokens, /https?:/)
+})
+
 test('every custom property used by the renderer is defined', () => {
   for (const file of ['tokens.css', 'shell.css', 'switcher.css']) {
     const text = read('src/renderer/' + file)
     for (const [, name] of text.matchAll(/var\(--([\w-]+)\)/g)) {
-      assert.ok(Object.hasOwn(css.light, name) || ['rail', 'card', 'sans', 'left'].includes(name), file + ' ' + name)
+      assert.ok(Object.hasOwn(css.light, name) || ['rail', 'card', 'sans', 'display', 'left'].includes(name), file + ' ' + name)
     }
   }
 })

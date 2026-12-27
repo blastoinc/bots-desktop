@@ -4,16 +4,20 @@ Desktop loads the configured self-hosted workspace. There is no hosted default U
 
 ## Navigation
 
-The View menu and tray share these destinations. Use Cmd on macOS and Ctrl elsewhere.
+The web workspace is one page at `/`. It holds the chats, groups, Shared Spaces, bot settings and workspace settings. Every other page address returns 404, so Desktop never opens one.
 
-| Shortcut | Deep link | Web view and capabilities | Desktop support |
-| --- | --- | --- | --- |
-| Cmd/Ctrl+2 | `blasto-bots://home` | `/` for DMs, visible handoffs, operations, planning and learned context | Shared login, history, find and zoom |
-| Cmd/Ctrl+1 | `blasto-bots://bots` | `/bots`, active bots at `/api/bots`, icon upload at `/api/bots/{id}/icon` and generation at `/api/icons/generate` | Tray counts, native file picker and bot links |
+| Shortcut | Deep link | Destination |
+| --- | --- | --- |
+| Cmd/Ctrl+1 | `blasto-bots://home`, `blasto-bots://bots` | The workspace at `/` |
+| Cmd/Ctrl+, | `blasto-bots://settings` | Local preferences |
 
-The View menu and tray list Bots and workspace home, matching the default chat view. Cmd/Ctrl+, and `blasto-bots://settings` open local preferences. Tray counts and native notifications open an approval for review only. Live remote sessions open through popOut(id), focusRemote(id) or a same-origin popup at `/remote/id`. The workspace still serves `/api/rooms`, `/api/remote-sessions`, `/api/browser/sessions`, `/api/secrets` and `/api/connectors/1password`.
+The View menu and tray list workspace home. Use Cmd on macOS and Ctrl elsewhere.
 
-The app also accepts bot, room, approval and remote links with a single ID as described in the README.
+The app also accepts bot, room, approval and remote links with a single ID as described in the README. The web workspace has no address for one item, so these links and native approval notifications bring the workspace forward for review. They load it only when it is not open yet, so the open chat and its draft stay.
+
+`popOut(id)`, `focusRemote(id)` and a same-origin popup at `/remote/id` still open a separate window for a workspace that has that page. The current web workspace does not.
+
+The tray shows active bots and pending approvals only when `/api/state` reports them. The current web workspace sends neither, so the tray shows no counts.
 
 ## Help
 
@@ -72,14 +76,18 @@ Register a public client in Core with the ID `bots-desktop`, the app `bots` and 
 
 ## Language, theme and native features
 
-Workspace requests carry the selected Accept-Language value from [the language contract](../spec/i18n.json). Listen for `onLocaleChanged(language => …)` or `blasto:locale-change` with `detail.language` to switch translations without discarding drafts or disconnecting calls. The preload sets the document language. The web app must implement live translation changes.
+Workspace requests carry the selected Accept-Language value from [the language contract](../spec/i18n.json). The workspace uses the language saved in the account first and this header second. A language change in Desktop reaches the workspace the next time it loads. Desktop does not change `lang` on a workspace page, because the web client reads it as its current language. `onLocaleChanged(language => …)` and `blasto:locale-change` with `detail.language` still report the change.
 
-Appearance uses `theme_preference`: `system` (default, follows the operating system), `light` (Warm Light) or `dark` (Focused Dark). Desktop caches that value in `settings.json` and applies it before the first window paints. Local Settings shows a System / Light / Dark control. Theme subscribers receive `{ source, dark, theme_preference, resolved }` via `onThemeChanged` or `blasto:theme-change`. `source` remains the stored preference so older listeners keep working. When a workspace is connected, desktop reads and writes `/api/profile/theme` so Blasto Core stays the source of truth. If that profile is unavailable, the local cache stands. Bridge subscriptions return an unsubscribe function.
+Appearance uses `theme_preference`: `system` (default, follows the operating system), `light` (Warm Light) or `dark` (Focused Dark). Desktop caches that value in `settings.json` and applies it before the first window paints. Local Settings shows a System / Light / Dark control. Theme subscribers receive `{ source, dark, theme_preference, resolved }` via `onThemeChanged` or `blasto:theme-change`. `source` remains the stored preference so older listeners keep working. When a workspace is connected, desktop reads and writes `/api/profile/theme` so Blasto Core stays the source of truth. If that profile is unavailable, the local cache stands.
 
-HTTPS event streams pass through. WebSockets must match the workspace authority. Use WSS in production because Chromium mixed-content rules still apply. Voice requires user consent for audio capture. Standard file inputs use Chromium's picker. Downloads suggest a sanitized name in Downloads, prompt for a destination and show progress and completion where native notifications are supported. Click completion to reveal the file. Right-click offers editing, spelling suggestions and link copying.
+The web client keeps its choice in the `blasto_theme_preference` cookie and reads it before the first paint. Desktop writes the same cookie when it connects and when the choice changes, and saves a choice that someone makes in the web client. Both always show the same theme, also without Blasto Core.
+
+The colors match `src/theme_ui.ts` in blastoinc/bots. Text uses the bundled Geist font and headings use the serif font in both themes. The local sign-in screen uses the same card as the web sign-in page. Bridge subscriptions return an unsubscribe function.
+
+HTTPS event streams pass through. WebSockets must match the workspace authority. Use WSS in production because Chromium mixed-content rules still apply. Audio capture requires user consent. The current web workspace does not ask for it. Standard file inputs use Chromium's picker. Downloads suggest a sanitized name in Downloads, prompt for a destination and show progress and completion where native notifications are supported. Click completion to reveal the file. Right-click offers editing, spelling suggestions and link copying.
 
 ## Cross-app switcher
 
-The desktop header reads authenticated GET `/api/entitlements` or GET `/api/app-switcher` through the workspace session. The server owns product scopes, operator access and ordering. The workspace can signal a newer revision through the `X-Entitlements-Revision` response header or a `blasto:entitlements-change` event with `detail.revision`. Desktop collapses the switcher during suspension and leaves renewal to the workspace.
+The desktop header reads authenticated GET `/api/entitlements` or GET `/api/app-switcher` through the workspace session. The server owns product scopes, operator access and ordering. The workspace signals a changed list through the `X-Blasto-Switcher-Revision` response header of `GET /api/state/unread`. Desktop also accepts `X-Entitlements-Revision` and a `blasto:entitlements-change` event with `detail.revision`. The revision is a hash of the list, so any different value refreshes it. Desktop collapses the switcher during suspension and leaves renewal to the workspace.
 
 With multiple apps, use the top-left button or Cmd/Ctrl + K. Desktop tries the registered sibling handler first. Cmd/Ctrl + Enter requests the browser directly. Incoming `blasto-bots://open?origin=<encoded-origin>` links ask before changing workspaces. Explicit HTTP on localhost and 127.0.0.1 is allowed for a self-hosted loopback workspace. Core still requires HTTPS.

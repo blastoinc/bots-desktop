@@ -9,9 +9,7 @@ function languageMenu(t, preference, change) {
   }
 }
 function jumps(t, go) {
-  return ['bots', 'home'].map((name, i) => ({
-    label: t(name), accelerator: 'CmdOrCtrl+' + (i + 1), click: () => go(name === 'home' ? '/' : '/' + name)
-  }))
+  return [{ label: t('home'), accelerator: 'CmdOrCtrl+1', click: () => go('/') }]
 }
 function install(Menu, { t, go, settings, language, change, quit, navigate, sso }) {
   const role = name => ({ label: t(name), role: name })

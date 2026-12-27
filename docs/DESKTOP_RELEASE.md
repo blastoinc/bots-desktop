@@ -18,40 +18,54 @@ Pull requests that change packaging files also build unsigned packages on all th
 
 GitHub Releases in this private repository are an internal release record. Customers cannot open them.
 
-Set `RELEASE_TOKEN` to a repository-scoped GitHub token with contents write access. Pushing a v-prefixed tag that matches the package version then signs every package and creates one draft release after all three platforms succeed. Without the token, a signed tag build produces workflow artifacts only. A tag build fails if any signing credential is missing. If a draft for the tag already exists, review and remove it before retrying.
+Use the [Draft release workflow](#create-the-draft) for anything customers will download, because only it signs the checksums of every file. A tag can still create a draft for internal use, which **Publish download** refuses.
+
+For tag drafts, set `RELEASE_TOKEN` to a repository-scoped GitHub token with contents write access. Pushing a v-prefixed tag that matches the package version then signs every package and creates one draft release after all three platforms succeed. Without the token, a signed tag build produces workflow artifacts only. A tag build fails if any signing credential is missing. If a draft for the tag already exists, review and remove it before retrying.
 
 Before publishing the draft, install each package. Inspect macOS notarization, Windows signature status and Linux signatures. Check both Mac architectures. Keep installer names, ZIPs, blockmaps and all latest update YAML files exactly as generated. Verify each metadata URL, size and SHA-512 against the uploaded artifact.
 
 ## Distribute signed installers
 
-There is no public download location for Bots Desktop yet. As of December 2026, blasto.dev has no download page and links to no Bots Desktop installer. The repository can stay private because customers only need the built packages.
+This repository is private, so customers cannot open its GitHub Releases. Keep those releases as the internal record of what was built, signed and approved. Never put a GitHub token in a public link or in the app.
 
-The recommended path is a public, read-only Cloudflare R2 bucket on `downloads.blasto.dev`, linked from [blasto.dev/bots](https://blasto.dev/bots/). Neither the bucket nor the links exist until an operator creates them.
+Customers download from a public Cloudflare R2 bucket. [blasto.dev/download](https://blasto.dev/download/) links to it.
 
-1. In the Cloudflare account that hosts blasto.dev, create an R2 bucket for downloads. Under **Settings → Custom Domains**, connect `downloads.blasto.dev`. Leave the `r2.dev` URL disabled. Use this bucket for public files only.
-2. Take the files from the reviewed draft release. Never upload `unsigned-` artifacts.
-3. Upload everything to `bots-desktop/`, keeping the filenames. Upload the `latest*.yml` files last so they never point to a missing package.
+| Part | Value |
+| --- | --- |
+| Bucket | `blasto-downloads`, used only for public files |
+| Address | `https://downloads.blasto.dev`, connected as the bucket's custom domain |
+| Current version | `/bots-desktop/latest/` with `Blasto-Bots-Desktop-mac-arm64.dmg`, `Blasto-Bots-Desktop-mac-x64.dmg`, `Blasto-Bots-Desktop-windows-x64.exe`, `Blasto-Bots-Desktop-linux-x64.AppImage`, `Blasto-Bots-Desktop-linux-x64.deb` |
+| Every version | `/bots-desktop/v1.0.0/Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg` and so on, with `SHA256SUMS` and the signatures |
+| Updates | `/bots-desktop/latest.yml`, `latest-mac.yml` and `latest-linux.yml`. Installed apps read them. |
 
-   ```text
-   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-mac-arm64.dmg
-   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-mac-x64.dmg
-   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-win-x64.exe
-   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-x86_64.AppImage
-   https://downloads.blasto.dev/bots-desktop/Blasto-Bots-Desktop-1.0.0-linux-amd64.deb
-   https://downloads.blasto.dev/bots-desktop/SHA256SUMS
-   https://downloads.blasto.dev/bots-desktop/SHA256SUMS.asc
-   https://downloads.blasto.dev/bots-desktop/blasto-release-key.asc
-   ```
+The names under `latest/` stay the same for every version, so a new version needs no website change. Never rename them.
 
-4. Never replace a versioned file after publication. Ship a higher version instead. Give versioned files a long cache lifetime and `latest*.yml` a short one.
-5. Download each file in a signed-out browser and check its signature again.
-6. In the blastoinc/website repository, add English and Spanish download links to the Bots page. Label the two Mac builds Apple silicon and Intel. Show the Linux key fingerprint and [verification commands](CODE_SIGNING.md#linux-gpg).
-7. Publish the draft in this repository as the internal record of what shipped.
+### Set up once
 
-Anyone with a link can download the installers. Access to a workspace still requires sign-in. Packages hold only compiled output. `npm run build` bundles and minifies `src/` into `dist-app/`, and `scripts/verify-compiled.js` blocks the upload if an `app.asar` contains raw source, source maps, tests, specs or `node_modules`. Keep credentials out of the packages.
+Create an R2 account token with **Object Read & Write** for the `blasto-downloads` bucket only. Store its two values in this repository as the secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. The Linux signing secrets must be set too.
+
+### Create the draft
+
+1. Run **Actions > Release** on `main`. Every platform must finish signed.
+2. Run **Actions > Draft release** on `main` with the number at the end of that run's address. It checks the Linux signatures, writes and signs `SHA256SUMS` for every file, and saves a draft release. It refuses unsigned runs and versions that already have a release.
+3. Install and test the packages from the draft, then publish the draft in GitHub. This is the approval.
+
+### Publish a version
+
+Run **Actions > Publish download** on `main` and enter the version, such as `1.0.0`. The workflow:
+
+1. Downloads the files of the published release. It refuses a draft.
+2. Checks the signature of `SHA256SUMS` against `LINUX_GPG_FINGERPRINT` and every file against `SHA256SUMS`.
+3. Uploads the version to its own folder. A published version is never replaced with other files.
+4. Points the names under `latest/` to this version.
+5. Uploads `latest*.yml` last. This is the step that offers the update to installed apps. Then it checks that the public address serves the files.
+
+To go back, run the workflow again with the earlier version. Installed apps never downgrade, so correct a faulty release with a higher version. To withdraw a version, go back first, then delete its folder and purge it from the Cloudflare cache.
+
+Installed apps keep the update address they were built with. Never change `publish.url` in `electron-builder.yml`.
 
 ## Update behavior
 
 Packaged clients check for updates at startup outside recovery mode. The user confirms download and restart separately. Prereleases, downgrades and automatic installation at quit are disabled. Linux updates run only for AppImage. For a faulty release, withdraw the affected assets and ship a corrected higher version. Preserve settings migrations across upgrades.
 
-**Updates do not reach customers yet.** The updater reads GitHub Releases, which returns an error to clients without access to this private repository. Never ship a GitHub token in the app to work around this. Once the public location is live and before the first public release, change `publish` in electron-builder.yml to the `generic` provider with `https://downloads.blasto.dev/bots-desktop`, and update `updates` in spec/service.json and the packaging test to match. Clients installed before that change need one manual download.
+Updates come from `https://downloads.blasto.dev/bots-desktop`. Never ship a GitHub token in the app.

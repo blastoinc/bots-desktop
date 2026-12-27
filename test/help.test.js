@@ -71,7 +71,7 @@ test('the preload reports a language change and leaves the workspace lang alone'
   const listeners = {}
   const events = []
   const document = { documentElement: { lang: 'es', dataset: {}, setAttribute() {} } }
-  const window = { dispatchEvent: event => events.push([event.type, event.detail]) }
+  const window = { addEventListener() {}, dispatchEvent: event => events.push([event.type, event.detail]) }
   vm.runInNewContext(fs.readFileSync('src/preload/index.js', 'utf8'), {
     process: { isMainFrame: true }, location: { protocol: 'https:' }, document, window,
     CustomEvent: class { constructor(type, { detail }) { Object.assign(this, { type, detail }) } },

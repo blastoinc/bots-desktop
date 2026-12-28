@@ -9,11 +9,14 @@
     "dark": "focused-dark"
   },
   "tokens": {
-    "light": {"bg": "#faf9f5", "side": "#f4f2ea", "raise": "#ffffff", "bubble": "#efece2", "ink": "#1f1e1d", "mute": "#69665f", "line": "rgba(31,30,29,.1)", "line-2": "rgba(31,30,29,.16)", "hover": "rgba(31,30,29,.05)", "on": "rgba(31,30,29,.075)", "accent": "#c6613f"},
-    "dark": {"bg": "#262624", "side": "#1f1e1d", "raise": "#30302d", "bubble": "#363532", "ink": "#eeece4", "soft": "#d2cfc5", "mute": "#a5a298", "line": "rgba(238,236,228,.09)", "line-2": "rgba(238,236,228,.15)", "hover": "rgba(238,236,228,.06)", "on": "rgba(238,236,228,.09)", "accent": "#d97757"}
+    "light": {"bg": "#faf9f5", "side": "#f5f4ee", "raise": "#ffffff", "bubble": "#efece2", "ink": "#141413", "mute": "#69665f", "line": "rgba(20,20,19,.1)", "line-2": "rgba(20,20,19,.16)", "hover": "rgba(20,20,19,.05)", "on": "rgba(20,20,19,.075)", "accent": "#c6613f"},
+    "dark": {"bg": "#1a1a19", "side": "#141413", "raise": "#262624", "bubble": "#30302d", "ink": "#efece6", "soft": "#d2cfc5", "mute": "#a5a298", "line": "rgba(239,236,230,.09)", "line-2": "rgba(239,236,230,.15)", "hover": "rgba(239,236,230,.06)", "on": "rgba(239,236,230,.09)", "accent": "#d97757"}
   },
+  "tokenSource": "src/theme_ui.ts in blastoinc/bots",
+  "fonts": {"body": "Geist, bundled in src/renderer/fonts", "headings": "Source Serif 4 or the system serif, in both themes"},
   "resolution": ["theme_preference", "operating system", "light"],
   "cache": "settings.json theme_preference, migrated from theme",
+  "webCache": "Cookie blasto_theme_preference on the workspace origin, or .blasto.dev on Blasto hosts. Desktop writes it with its own choice and saves the choice that the web client writes",
   "dom": "data-theme on local shell and switcher documents; system follows prefers-color-scheme",
   "profile": {
     "endpoint": "/api/profile/theme",

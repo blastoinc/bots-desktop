@@ -1,32 +1,32 @@
 const values = ['system', 'light', 'dark']
 
-// Warm Light and Focused Dark. Keep these in step with src/renderer/tokens.css.
+// Warm Light and Focused Dark from src/theme_ui.ts in blastoinc/bots. Keep src/renderer/tokens.css in step.
 const palettes = {
   light: {
     bg: '#faf9f5',
-    side: '#f4f2ea',
+    side: '#f5f4ee',
     raise: '#ffffff',
     bubble: '#efece2',
-    ink: '#1f1e1d',
+    ink: '#141413',
     mute: '#69665f',
-    line: 'rgba(31,30,29,.1)',
-    'line-2': 'rgba(31,30,29,.16)',
-    hover: 'rgba(31,30,29,.05)',
-    on: 'rgba(31,30,29,.075)',
+    line: 'rgba(20,20,19,.1)',
+    'line-2': 'rgba(20,20,19,.16)',
+    hover: 'rgba(20,20,19,.05)',
+    on: 'rgba(20,20,19,.075)',
     accent: '#c6613f'
   },
   dark: {
-    bg: '#262624',
-    side: '#1f1e1d',
-    raise: '#30302d',
-    bubble: '#363532',
-    ink: '#eeece4',
+    bg: '#1a1a19',
+    side: '#141413',
+    raise: '#262624',
+    bubble: '#30302d',
+    ink: '#efece6',
     soft: '#d2cfc5',
     mute: '#a5a298',
-    line: 'rgba(238,236,228,.09)',
-    'line-2': 'rgba(238,236,228,.15)',
-    hover: 'rgba(238,236,228,.06)',
-    on: 'rgba(238,236,228,.09)',
+    line: 'rgba(239,236,230,.09)',
+    'line-2': 'rgba(239,236,230,.15)',
+    hover: 'rgba(239,236,230,.06)',
+    on: 'rgba(239,236,230,.09)',
     accent: '#d97757'
   }
 }

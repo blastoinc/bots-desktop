@@ -1,82 +1,84 @@
 /* Warm Light and Focused Dark. The palettes match src/shared/theme.js and spec/theme.blastospec. */
+@font-face { font-family: 'Geist'; src: url('fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap }
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #faf9f5;
-  --side: #f4f2ea;
+  --side: #f5f4ee;
   --raise: #ffffff;
   --bubble: #efece2;
-  --ink: #1f1e1d;
+  --ink: #141413;
   --mute: #69665f;
-  --line: rgba(31,30,29,.1);
-  --line-2: rgba(31,30,29,.16);
-  --hover: rgba(31,30,29,.05);
-  --on: rgba(31,30,29,.075);
+  --line: rgba(20,20,19,.1);
+  --line-2: rgba(20,20,19,.16);
+  --hover: rgba(20,20,19,.05);
+  --on: rgba(20,20,19,.075);
   --accent: #c6613f;
-  --soft: #1f1e1d;
+  --soft: #141413;
   --accent-fill: #b45534;
-  --accent-fill-hover: #a04a2b;
+  --accent-fill-hover: #9a4424;
   --on-accent: #ffffff;
   --ok: #4c6231;
   --danger: #b3261e;
-  --scrim: rgba(31,30,29,.32);
+  --scrim: rgba(20,20,19,.32);
   --tile-line: transparent;
-  --shadow: 0 8px 32px rgba(31,30,29,.12);
-  --display: 'Source Serif 4', 'Source Serif Pro', ui-serif, 'Noto Serif', Georgia, serif;
+  --shadow: 0 8px 32px rgba(20,20,19,.12);
+  --card-shadow: 0 4px 20px rgba(20,20,19,.05);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #262624;
-  --side: #1f1e1d;
-  --raise: #30302d;
-  --bubble: #363532;
-  --ink: #eeece4;
+  --bg: #1a1a19;
+  --side: #141413;
+  --raise: #262624;
+  --bubble: #30302d;
+  --ink: #efece6;
   --soft: #d2cfc5;
   --mute: #a5a298;
-  --line: rgba(238,236,228,.09);
-  --line-2: rgba(238,236,228,.15);
-  --hover: rgba(238,236,228,.06);
-  --on: rgba(238,236,228,.09);
+  --line: rgba(239,236,230,.09);
+  --line-2: rgba(239,236,230,.15);
+  --hover: rgba(239,236,230,.06);
+  --on: rgba(239,236,230,.09);
   --accent: #d97757;
   --accent-fill: #d97757;
   --accent-fill-hover: #e38a6c;
-  --on-accent: #1f1e1d;
+  --on-accent: #141413;
   --ok: #a9c088;
   --danger: #f0928a;
-  --scrim: rgba(0,0,0,.45);
+  --scrim: rgba(0,0,0,.5);
   --tile-line: var(--line-2);
   --shadow: 0 12px 40px rgba(0,0,0,.35);
-  --display: var(--sans);
+  --card-shadow: none;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
-    --bg: #262624;
-    --side: #1f1e1d;
-    --raise: #30302d;
-    --bubble: #363532;
-    --ink: #eeece4;
+    --bg: #1a1a19;
+    --side: #141413;
+    --raise: #262624;
+    --bubble: #30302d;
+    --ink: #efece6;
     --soft: #d2cfc5;
     --mute: #a5a298;
-    --line: rgba(238,236,228,.09);
-    --line-2: rgba(238,236,228,.15);
-    --hover: rgba(238,236,228,.06);
-    --on: rgba(238,236,228,.09);
+    --line: rgba(239,236,230,.09);
+    --line-2: rgba(239,236,230,.15);
+    --hover: rgba(239,236,230,.06);
+    --on: rgba(239,236,230,.09);
     --accent: #d97757;
     --accent-fill: #d97757;
     --accent-fill-hover: #e38a6c;
-    --on-accent: #1f1e1d;
+    --on-accent: #141413;
     --ok: #a9c088;
     --danger: #f0928a;
-    --scrim: rgba(0,0,0,.45);
+    --scrim: rgba(0,0,0,.5);
     --tile-line: var(--line-2);
     --shadow: 0 12px 40px rgba(0,0,0,.35);
-    --display: var(--sans);
+    --card-shadow: none;
   }
 }
 :root {
   --rail: var(--side);
   --card: var(--raise);
+  --display: 'Source Serif 4', 'Source Serif Pro', ui-serif, 'Noto Serif', Georgia, serif;
   --sans: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 html { background: var(--bg) }

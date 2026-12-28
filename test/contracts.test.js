@@ -72,7 +72,7 @@ test('service and packaging identity', () => {
   assert.equal(service.pairsWith, 'blastoinc/bots')
   assert.deepEqual(service.compatibility.capabilities, supported)
   const config = fs.readFileSync('electron-builder.yml', 'utf8')
-  for (const field of [service.appId, service.name, 'blasto-bots', 'owner: blastoinc', 'repo: bots-desktop',
+  for (const field of [service.appId, service.name, 'blasto-bots', `provider: ${service.updates.provider}`, `url: ${service.updates.url}`,
     'hardenedRuntime: true', 'arm64', 'dmg', 'zip', 'nsis', 'AppImage', 'deb',
     `main: ${service.distribution.main}`, '"!src/**/*"', '"!node_modules/**/*"']) assert.ok(config.includes(field), field)
   assert.doesNotMatch(config, /^ +- src\//m)

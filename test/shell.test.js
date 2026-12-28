@@ -27,7 +27,7 @@ async function open(state = {}, api = {}) {
 }
 
 test('the shell keeps every control labeled and its strict policy', () => {
-  assert.ok(html.includes("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"))
+  assert.ok(html.includes("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"))
   assert.match(html, /<label for="url" data-text="blastoUrl">/)
   assert.match(html, /<label for="language" data-text="language">/)
   for (const id of ['connect', 'check', 'reset', 'retry', 'recent', 'more', 'advanced', 'workspace', 'qr', 'qr-panel', 'username', 'password', 'password-form', 'core-form']) {

@@ -5,7 +5,9 @@ function summary(data) {
   const state = data?.state ?? data
   function count(value, rows, statuses) {
     if (Number.isSafeInteger(value) && value >= 0) return value
-    return Array.isArray(rows) ? rows.filter(row => statuses.includes(row?.status)).length : null
+    // Rows without a status say nothing about how many are active.
+    if (!Array.isArray(rows) || (rows.length && !rows.some(row => row?.status))) return null
+    return rows.filter(row => statuses.includes(row?.status)).length
   }
   return {
     active: count(state?.activeBotCount, state?.bots, ['active', 'running', 'busy', 'online']),

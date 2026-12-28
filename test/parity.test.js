@@ -189,9 +189,10 @@ test('web routes and local preferences remain distinct', () => {
   const blastospec = JSON.parse(fs.readFileSync('spec/service.blastospec', 'utf8'))
   const links = ['home', 'bots']
   assert.deepEqual(blastospec, service)
-  assert.deepEqual(service.navigation.menu, ['bots', 'home'])
+  assert.deepEqual(service.navigation.menu, ['home'])
   assert.deepEqual(service.navigation.tray, service.navigation.menu)
-  assert.deepEqual(links.map(link => parse('blasto-bots://' + link).path), service.webParity.views)
+  assert.deepEqual(service.webParity.views, ['/'])
+  for (const link of links) assert.equal(parse('blasto-bots://' + link).path, '/')
   assert.deepEqual(service.navigation.views, service.webParity.views)
   for (const link of ['rooms', 'approvals', 'remote', 'connectors', 'workspace/settings']) {
     assert.equal(parse('blasto-bots://' + link), null)

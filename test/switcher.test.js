@@ -256,7 +256,22 @@ test('rendered brand collapses and restores menu focus, quick jump filters and t
   assert.equal(document.activeElement, trigger)
 })
 
-test('account changes reset revision history and authentication errors remove cached rows', async () => {
+test('a revision is a hash, so a lower value still refreshes the list', async () => {
+  let next = response(200, payload([bots, vibe], 900))
+  let calls = 0
+  const service = createSwitcher(() => origin, async () => { calls++; return next }, () => {})
+  await service.refresh('load')
+  next = response(200, payload([bots, core], 40))
+  await service.refresh('revision', 900)
+  assert.equal(calls, 1)
+  await service.refresh('revision', 40)
+  assert.deepEqual(service.rows(), [bots, core])
+  await service.refresh('revision', NaN)
+  assert.equal(calls, 2)
+  assert.match(fs.readFileSync('src/main/index.js', 'utf8'), /'x-blasto-switcher-revision'/)
+})
+
+test('account changes and authentication errors replace cached rows', async () => {
   let next
   const service = createSwitcher(() => origin, async () => next, () => {})
   for (const [user, revision, rows] of [['first', 10, [bots, vibe]], ['second', 1, [core, bots]]]) {

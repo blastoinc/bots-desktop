@@ -49,7 +49,6 @@
   "retry": "Reintentar",
   "open": "Abrir Blasto Bots",
   "online": "Conectado",
-  "bots": "Bots",
   "active": "Bots activos · {{count}}",
   "pending": "Aprobaciones pendientes · {{count}}",
   "approvalTitle": "Blasto Bots · Solicitud de aprobación",

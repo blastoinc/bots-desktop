@@ -5,9 +5,10 @@
   "endpoints": ["/api/entitlements", "/api/app-switcher", "/api/entitlements/sync", "/api/auth/sso/logout", "/auth/github/callback"],
   "payload": {"api_version": "1", "switcher": ["current_app", "revision", "entitled_apps"]},
   "row": ["id", "name", "icon_key", "web_url", "uri_scheme", "sso_handoff"],
-  "cache": "Active workspace and login session in memory. Refresh at boot, authentication, revision increase and focus after 60 seconds. Clear on logout, account changes and HTTP 402 LICENSE_SUSPENDED.",
+  "cache": "Active workspace and login session in memory. Refresh at boot, authentication, a different revision and focus after 60 seconds. Clear on logout, account changes and HTTP 402 LICENSE_SUSPENDED.",
   "navigation": "Probe registered handlers in main, then use validated HTTPS browser fallback. Allow loopback HTTP only in local mode. Receive blasto-bots://open?origin=<encoded-origin> without credentials.",
-  "trayJumps": "The tray lists Bots and workspace home, matching the View menu and the default chat view.",
+  "revision": "A hash of the app list, so it can go down. Compare it only for equality and keep the newest response. The workspace sends it in X-Blasto-Switcher-Revision. X-Entitlements-Revision still works.",
+  "trayJumps": "The tray lists workspace home, matching the View menu and the default chat view.",
   "ui": "Static brand for zero or one app. Otherwise preserve server order in the 48px header, 240px menu and searchable 480px Cmd/Ctrl + K dialog. Chrome uses the Warm Light and Focused Dark tokens and follows theme_preference.",
   "files": [
     "src/main/index.js", "src/main/header.js", "src/main/switcher.js", "src/main/deep-links.js",

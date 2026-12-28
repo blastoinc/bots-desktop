@@ -16,7 +16,7 @@ const { updates } = require('./updater')
 
 const { partition, workspaceRequest, syncHeaders, themePayload } = require('./session')
 const { canvasColor } = require('../shared/theme')
-const { readProfileTheme, writeProfileTheme } = require('./theme')
+const { readProfileTheme, writeProfileTheme, themeCookie, cookieTheme } = require('./theme')
 const { installDownloads } = require('./downloads')
 const { authManager } = require('./auth')
 const { loginPath, createRequest, ssoManager } = require('./sso')
@@ -74,8 +74,9 @@ function dispatch(link) {
     pending = link
     return
   }
-  if (link.kind === 'remote') remote.open(link.id)
-  else go(link.path)
+  // Loading the page again would close the open chat, so a link to one item only brings the workspace forward.
+  if (link.id && !mode && isWorkspace(page)) return
+  go(link.path)
 }
 function showShell(name) {
   mode = name
@@ -118,10 +119,16 @@ function paintWindows() {
     if (!win.isDestroyed()) win.setBackgroundColor(color)
   }
 }
-function applyThemePreference(value) {
+function applyThemePreference(value, fromWeb = false) {
   nativeTheme.themeSource = value
   paintWindows()
   syncTheme()
+  if (!fromWeb) shareTheme()
+}
+/** Gives the web client this choice, so the next page starts with it and its theme control agrees. */
+function shareTheme() {
+  const source = activeOrigin()
+  if (source) client.cookies.set(themeCookie(source, read().theme_preference)).catch(() => {})
 }
 function syncTheme() {
   const detail = currentTheme()
@@ -501,12 +508,13 @@ function connect(target) {
   store.save({ configured: true, workspaceUrl: target, lastBlastoUrl: target, recentWorkspaces: [target, ...read().recentWorkspaces] })
   addingAccount = false
   safe = false
+  shareTheme()
   menus()
   setImmediate(() => {
     const link = pending
     pending = null
-    if (!link || link.kind === 'remote') go()
     if (link) dispatch(link)
+    else go()
     poll()
     pullProfileTheme().catch(() => {})
   })
@@ -652,6 +660,13 @@ function ready() {
   switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   syncHeaders(client, origin, language, sso.token)
   installDownloads(client, electron, t, now, isWorkspace)
+  shareTheme()
+  client.cookies.on('changed', (_, cookie, cause, removed) => {
+    const value = removed ? null : cookieTheme(cookie, activeOrigin())
+    if (!value || value === read().theme_preference) return
+    store.save({ theme_preference: value, theme: value })
+    applyThemePreference(value, true)
+  })
   auth = authManager(language, url => shell.openExternal(url), focus, () => currentTheme())
   nativeTheme.on('updated', () => {
     paintWindows()
@@ -691,7 +706,8 @@ function ready() {
       pullProfileTheme().catch(() => {})
     } else if (path === '/api/entitlements/sync') switcher.refresh('sync')
     else {
-      const key = Object.keys(responseHeaders || {}).find(name => name.toLowerCase() === 'x-entitlements-revision')
+      const key = Object.keys(responseHeaders || {}).find(name =>
+        ['x-blasto-switcher-revision', 'x-entitlements-revision'].includes(name.toLowerCase()))
       if (key && !['/api/entitlements', '/api/app-switcher'].includes(path)) {
         switcher.refresh('revision', Number(responseHeaders[key][0]))
       }
@@ -766,8 +782,8 @@ function ready() {
   } else if (safe || (!restored && !read().configured)) showShell('welcome')
   else if (!restored) {
     pending = null
-    if (!initial || initial.kind === 'remote') go()
     if (initial) dispatch(initial)
+    else go()
     poll()
   }
   if (activeOrigin()) switcher.refresh('boot')

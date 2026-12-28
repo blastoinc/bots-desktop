@@ -19,21 +19,22 @@
     "idPattern": "^[A-Za-z0-9_-]{1,128}$"
   },
   "navigation": {
-    "menu": ["bots", "home"],
-    "tray": ["bots", "home"],
-    "shortcuts": {"bots": "CmdOrCtrl+1", "home": "CmdOrCtrl+2"},
-    "views": ["/", "/bots"],
+    "menu": ["home"],
+    "tray": ["home"],
+    "shortcuts": {"home": "CmdOrCtrl+1"},
+    "views": ["/"],
+    "links": "The web workspace is one page. home, bots, bot, room, approval and remote links open it at / and never reload an open workspace for a single item",
     "localSettings": {"menu": "CmdOrCtrl+,", "deepLink": "settings"}
   },
   "webParity": {
-    "views": ["/", "/bots"],
+    "views": ["/"],
     "help": {
       "platform": "desktop",
       "documentation": {"hash": "#help/docs", "accelerator": "F1", "bridge": "openHelpDocs"},
       "helpAssistant": {"hash": "#help/assistant", "accelerator": "CmdOrCtrl+Shift+H", "bridge": "openHelpAssistant"}
     },
-    "features": ["DMs", "handoffs", "voice_ws", "operations", "planning", "learned context", "browser handoff", "passkeys", "email verification", "password reset"],
-    "webEndpoints": ["/api/entitlements", "/api/app-switcher", "/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/remote-sessions", "/api/browser/sessions", "/api/secrets", "/api/connectors/1password", "/api/setup", "/api/login", "/api/logout", "/auth/github", "/api/auth/sso/login", "/api/auth/sso/callback", "/api/auth/qr/create", "/api/auth/qr/status", "/api/profile/theme", "/api/attachments", "/api/attachments/policy", "/api/attachments/{id}", "/api/threads/{id}/context"],
+    "features": ["DMs", "groups", "Shared Spaces", "handoffs", "approvals in the chat", "email verification", "password reset"],
+    "webEndpoints": ["/api/entitlements", "/api/app-switcher", "/api/rooms", "/api/bots", "/api/bots/{id}/icon", "/api/icons/generate", "/api/setup", "/api/login", "/api/logout", "/auth/github", "/api/auth/sso/login", "/api/auth/sso/callback", "/api/auth/qr/create", "/api/auth/qr/status", "/api/profile/theme", "/api/attachments", "/api/attachments/policy", "/api/attachments/{id}", "/api/threads/{id}/context"],
     "partition": "persist:blasto-bots",
     "streams": ["ws", "wss", "text/event-stream"],
     "language": ["Accept-Language", "onLocaleChanged", "blasto:locale-change"],
@@ -45,6 +46,7 @@
       "light": "warm-light",
       "dark": "focused-dark",
       "cache": "settings.json",
+      "webCache": "Cookie blasto_theme_preference, shared both ways with the web client",
       "profile": "/api/profile/theme",
       "resolution": ["theme_preference", "operating system", "light"]
     },

@@ -367,6 +367,10 @@ function restoreSharedLogin() {
     adoptedShared = true
     return true
   }
+  // Another Blasto app renewed the login of the person who is signed in here, so the open page stays.
+  if (current && (mode === 'settings' || (!mode && isWorkspace(page))) && accounts.find(current)?.id === account.id) {
+    return sso.adopt(sessionFromAccount(account))
+  }
   applyAccount(account)
   go()
   poll()
@@ -692,6 +696,8 @@ async function ready() {
   setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
   nativeTheme.themeSource = read().theme_preference
   client = session.fromPartition(partition)
+  // Connect while the outline loads and the accounts are read. No request is sent yet.
+  if (activeOrigin()) client.preconnect({ url: activeOrigin() })
   switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   installDownloads(client, electron, t, now, isWorkspace)
   shareTheme()

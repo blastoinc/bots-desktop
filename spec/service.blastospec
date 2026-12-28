@@ -89,7 +89,7 @@
       "cipherPrefix": "enc:v1",
       "lock": "shared-accounts.json.lock, stale after 5 seconds, held for every change. Wait up to 5 seconds for a key file that another app is still writing",
       "preserve": "Accounts and fields saved by other Blasto apps that this app cannot read",
-      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session. A renewal or a refused renewal changes only its own account and never undoes an account switch made in another app. When the person switches accounts during a renewal, save the new tokens to the account they left without opening it. Opening that account again joins the renewal that is still running",
+      "renewal": "Core accepts a refresh token once, so use the tokens that another Blasto app saved before ending a refused session. The open page stays when another app renewed the login of the same person. A renewal or a refused renewal changes only its own account and never undoes an account switch made in another app. When the person switches accounts during a renewal, save the new tokens to the account they left without opening it. Opening that account again joins the renewal that is still running",
       "apps": ["bots-desktop", "vibe-desktop", "pulse-desktop", "command-center-desktop", "forge-desktop", "node-desktop"]
     },
     "coreSSO": {
@@ -125,6 +125,7 @@
   "startup": {
     "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
     "outlineLimitMs": 1000,
+    "preconnect": "one connection to the saved workspace origin while the outline loads, only when the workspace is set up and never in safe mode",
     "links": "Deep links and Preferences wait until the accounts are read",
     "safeMode": "skips the outline",
     "backgroundChecks": {"run": ["app switcher list", "update check"], "after": "the workspace page has loaded", "limitMs": 10000}

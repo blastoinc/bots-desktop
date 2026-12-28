@@ -25,7 +25,7 @@ const { createQrAuth, jsonRequest } = require('./qr')
 const { mountHeader } = require('./header')
 const { createSwitcher } = require('./switcher')
 
-let page, switcher, updateHeader
+let page, pageView, switcher, updateHeader
 let auth, sso, accounts
 let main, store, remote, refreshTray, client
 let addingAccount = false
@@ -37,7 +37,8 @@ let safe = false
 let quitting = false
 let status = { online: false }
 let pending
-let mode = 'welcome'
+// 'opening' until the accounts are read, then the name of a local screen, or null for the workspace.
+let mode = 'opening'
 const read = () => store.read()
 const origin = () => read().workspaceUrl
 const language = () => systemLanguage(app, read().language)
@@ -63,11 +64,11 @@ function receiveOrigin(target) {
 }
 function dispatch(link) {
   if (link.kind === 'auth') return sso?.receive(link.data) || auth?.receive(link.data)
-  if (!main) {
+  focus()
+  if (!sso) {
     pending = link
     return
   }
-  focus()
   if (link.kind === 'open') return receiveOrigin(link.origin)
   if (link.kind === 'settings') return showShell('settings')
   if (safe || !read().configured) {
@@ -77,6 +78,12 @@ function dispatch(link) {
   // Loading the page again would close the open chat, so a link to one item only brings the workspace forward.
   if (link.id && !mode && isWorkspace(page)) return
   go(link.path)
+}
+/** Shows the outline of the workspace while the accounts are read. A slow disk must not hold them back for long. */
+function showOutline() {
+  return Promise.race([
+    page.loadURL(shellURL).catch(() => {}), new Promise(resolve => setTimeout(resolve, 1000))
+  ]).then(() => new Promise(resolve => setImmediate(resolve))) // The outline still asks for its language.
 }
 function showShell(name) {
   mode = name
@@ -89,7 +96,8 @@ function showShell(name) {
 }
 function go(route = '/') {
   focus()
-  if (safe || !read().configured) return
+  if (!sso) pending = { kind: 'view', path: route }
+  if (!sso || safe || !read().configured) return
   mode = null
   updateTitle(main)
   page.loadURL(help.navigationURL(origin(), page.getURL(), route)).catch(() => {}) // did-fail-load handles recovery
@@ -115,6 +123,7 @@ function currentTheme() {
 }
 function paintWindows() {
   const color = canvasColor(read().theme_preference, nativeTheme.shouldUseDarkColors)
+  pageView?.setBackgroundColor(color)
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.setBackgroundColor(color)
   }
@@ -163,8 +172,8 @@ function navigate(key) {
 }
 function menus() {
   const actions = {
-    focus, go, t, navigate, settings: () => showShell('settings'), language: read().language,
-    change, quit: () => app.quit(), sso: sso.enabled() && { signIn, signOut }
+    focus, go, t, navigate, settings: () => dispatch({ kind: 'settings' }), language: read().language,
+    change, quit: () => app.quit(), sso: sso?.enabled() && { signIn, signOut }
   }
   install(Menu, actions)
   refreshTray(actions, origin(), status)
@@ -222,20 +231,21 @@ function windowFor(primary) {
   const visible = bounds && screen.getAllDisplays().some(({ workArea: a }) =>
     bounds.x + bounds.width > a.x + 80 && bounds.x < a.x + a.width - 80 &&
     bounds.y >= a.y && bounds.y < a.y + a.height - 40)
+  const backgroundColor = canvasColor(read().theme_preference, nativeTheme.shouldUseDarkColors)
   const win = new BrowserWindow({
     width: 1160, height: 800, minWidth: 640, minHeight: 480,
     ...(primary && visible ? bounds : {}),
-    title: t('appName'), icon: asset('icon-256.png'),
-    backgroundColor: canvasColor(read().theme_preference, nativeTheme.shouldUseDarkColors),
+    title: t('appName'), icon: asset('icon-256.png'), backgroundColor,
     webPreferences: preferences(partition, read().theme_preference)
   })
   let contents = win.webContents
   if (primary) {
-    const view = new electron.WebContentsView({ webPreferences: preferences(partition, read().theme_preference) })
-    win.contentView.addChildView(view)
-    page = view.webContents
+    pageView = new electron.WebContentsView({ webPreferences: preferences(partition, read().theme_preference) })
+    pageView.setBackgroundColor(backgroundColor)
+    win.contentView.addChildView(pageView)
+    page = pageView.webContents
     contents = page
-    updateHeader = mountHeader(electron, win, view, switcher, () => ({
+    updateHeader = mountHeader(electron, win, pageView, switcher, () => ({
       active: !mode && isWorkspace(page), language: language(), strings: dictionaries[language()],
       theme: read().theme_preference, accounts: accounts?.snapshot(),
       accountActions: {
@@ -244,6 +254,7 @@ function windowFor(primary) {
       }
     }))
     win.on('focus', () => {
+      if (!sso) return
       switcher.refresh('focus')
       restoreSharedLogin('focus')
     })
@@ -271,7 +282,7 @@ function windowFor(primary) {
       if (!match) return false
       remote.open(match[1], false, url)
       return true
-    }, url => primary && sso.allows(url))
+    }, url => primary && !!sso?.allows(url))
   return win
 }
 function snapshot() {
@@ -526,7 +537,7 @@ function bindIPC() {
       const frame = event.senderFrame
       if (!frame || frame !== event.sender.mainFrame) return false
       if (local || (name === 'search' && frame.url === shellURL)) {
-        if (event.sender !== page || frame.url !== shellURL || !mode) return false
+        if (event.sender !== page || frame.url !== shellURL || !mode || (!sso && name !== 'settings')) return false
       } else if (safe || !read().configured || !trusted(frame.url, origin())) return false
       return fn(value, frame, event.sender)
     })
@@ -608,16 +619,9 @@ function bindIPC() {
     }, now())
   })
 }
-function ready() {
-  app.setAppUserModelId('dev.blasto.bots.desktop')
-  store = createStore(path.join(app.getPath('userData'), 'settings.json'))
+/** Reads the shared accounts and the encrypted session, which can wait for the system keychain. */
+function readAccounts() {
   accounts = createSharedAccounts()
-  const boot = startup(read())
-  store.save(boot)
-  safe = boot.safe
-  setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
-  nativeTheme.themeSource = read().theme_preference
-  client = session.fromPartition(partition)
   const vault = createVault(path.join(app.getPath('userData'), 'core-session'), electron.safeStorage)
   const coreRequest = createRequest(electron.net)
   qrAuth = createQrAuth({ request: coreRequest, json: jsonRequest(electron.net) })
@@ -657,8 +661,18 @@ function ready() {
       updateHeader?.()
     }
   })
-  switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   syncHeaders(client, origin, language, sso.token)
+}
+async function ready() {
+  app.setAppUserModelId('dev.blasto.bots.desktop')
+  store = createStore(path.join(app.getPath('userData'), 'settings.json'))
+  const boot = startup(read())
+  store.save(boot)
+  safe = boot.safe
+  setTimeout(() => store.save({ started: null, crashes: 0 }), 30000).unref()
+  nativeTheme.themeSource = read().theme_preference
+  client = session.fromPartition(partition)
+  switcher = createSwitcher(activeOrigin, client.fetch.bind(client), () => updateHeader?.())
   installDownloads(client, electron, t, now, isWorkspace)
   shareTheme()
   client.cookies.on('changed', (_, cookie, cause, removed) => {
@@ -725,7 +739,7 @@ function ready() {
     if (details.resourceType !== 'mainFrame') return done({})
     const local = details.url === shellURL && details.webContentsId === page?.id && !!mode
     const allowed = !safe && read().configured && trusted(details.url, origin())
-    const core = details.webContentsId === page?.id && sso.allows(details.url)
+    const core = details.webContentsId === page?.id && !!sso?.allows(details.url)
     // The web client opens this page after its own sign-out, so end the desktop session with it.
     if (core && new URL(details.url).pathname === '/logout') {
       switcher.clear()
@@ -764,27 +778,34 @@ function ready() {
     app.exit(1)
   })
   app.on('activate', focus)
-  const prepareQuit = () => { quitting = true; auth.cancel(); sso.cancel() }
+  const prepareQuit = () => { quitting = true; auth.cancel(); sso?.cancel() }
   app.on('before-quit', prepareQuit)
   // On macOS the native updater closes windows before app's before-quit.
   if (process.platform === 'darwin') electron.autoUpdater.on('before-quit-for-update', prepareQuit)
   app.on('will-quit', () => store.save({ started: null, crashes: 0 }))
+  if (!safe) await showOutline()
+  if (quitting) return
+  // The outline is not a page to go back to.
+  page.once('did-navigate', () => page.navigationHistory.clear())
+  readAccounts()
+  updateHeader()
   accounts.watch(() => restoreSharedLogin())
-  const restored = !safe && restoreSharedLogin()
   const initial = pending
   if (initial?.kind === 'settings' || initial?.kind === 'open') pending = null
-  if (!safe && initial?.kind === 'open') {
-    if (read().configured) {
-      go()
-      poll()
-    } else showShell('welcome')
-    if (initial.origin !== activeOrigin()) dispatch(initial)
-  } else if (safe || (!restored && !read().configured)) showShell('welcome')
-  else if (!restored) {
+  if (!safe) restoreSharedLogin()
+  if (safe || !read().configured) {
+    showShell('welcome')
+    if (!safe && initial?.kind === 'open') dispatch(initial)
+  } else {
     pending = null
-    if (initial) dispatch(initial)
-    else go()
-    poll()
+    const link = initial?.origin === activeOrigin() ? null : initial
+    // Restoring an account opens the workspace only when the account or its tokens changed.
+    if (mode) {
+      if (!link || link.origin) go()
+      poll()
+    }
+    // The link comes last, because a restored account may still be connecting.
+    if (link) setImmediate(() => dispatch(link))
   }
   if (activeOrigin()) switcher.refresh('boot')
   electron.powerMonitor.on('resume', () => switcher.refresh('focus'))

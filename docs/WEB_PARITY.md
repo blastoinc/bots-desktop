@@ -19,6 +19,10 @@ The app also accepts bot, room, approval and remote links with a single ID as de
 
 The tray shows active bots and pending approvals only when `/api/state` reports them. The current web workspace sends neither, so the tray shows no counts.
 
+## Start
+
+Desktop shows its window at once, with the header and an outline of the workspace. The outline is part of the app, so it needs no server, account or network. It follows the saved language and theme. Then Desktop reads the shared accounts and the encrypted session, and loads the workspace. Without a saved account it shows sign-in. Links and Preferences opened during this time wait until the accounts are read. Recovery mode skips the outline.
+
 ## Help
 
 The native Help menu, deep links and workspace bridge target the main window. The web app can detect `window.blastoDesktop.platform === 'desktop'` and call either method without arguments.

@@ -73,6 +73,22 @@ test('welcome and preferences show only a title, offline and recovery add one li
   }
 })
 
+test('the outline shows only while the app opens, in both languages', async () => {
+  let changed
+  for (const [language, strings] of Object.entries(dictionaries)) {
+    const { $, data } = await open({ mode: 'opening', language, strings }, { onLocaleChanged(callback) { changed = callback } })
+    assert.deepEqual([$('#outline').hidden, $('main').hidden], [false, true])
+    data.mode = 'welcome'
+    changed()
+    await settle()
+    assert.deepEqual([$('#outline').hidden, $('main').hidden], [true, false])
+    assert.equal($('h1').textContent, strings.welcome)
+  }
+  assert.match(html, /<main hidden>/)
+  assert.match(html, /<div id="outline" hidden>\s*<span data-text="opening"><\/span>/)
+  assert.equal(html.match(/aria-hidden="true"/g).length, 2)
+})
+
 test('a check reports one short result and an edit discards a stale one', async () => {
   let finish
   const { $ } = await open({}, { check: () => new Promise(resolve => { finish = resolve }) })

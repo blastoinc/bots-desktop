@@ -47,6 +47,7 @@
   "check": "Check connection",
   "connect": "Connect",
   "retry": "Retry",
+  "opening": "Opening…",
   "open": "Open Blasto Bots",
   "online": "Connected",
   "active": "Active bots · {{count}}",

@@ -109,6 +109,8 @@ function render(data) {
   $('#connect').textContent = strings.ssoSignIn
   $('#language').value = data.preference
   paintTheme(data.theme_preference || data.theme || 'system')
+  $('#outline').hidden = data.mode !== 'opening'
+  $('main').hidden = data.mode === 'opening'
   settingsMode = data.mode === 'settings' && !data.safe
   paintMore()
   setStatus()
@@ -143,13 +145,13 @@ async function run(button, message, action) {
   }
 }
 
-api.onLocaleChanged(() => api.settings().then(render))
+// The app answers false once it has moved on to the workspace.
+api.onLocaleChanged(() => api.settings().then(data => data && render(data)))
 api.onThemeChanged(detail => paintTheme(detail.theme_preference || detail.source || 'system'))
 api.settings().then(data => {
   render(data)
   $('#url').value = data.lastBlastoUrl || data.workspaceUrl || ''
   for (const url of data.recentWorkspaces) $('#recent').append(new Option(url, url))
-  $('main').hidden = false
 })
 $('#language').onchange = savePreferences
 $('.theme-segmented').onclick = event => {

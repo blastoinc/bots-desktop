@@ -88,7 +88,29 @@ button:disabled { opacity: .6; cursor: progress }
 .theme-segmented { display: flex; gap: 2px }
 .theme-segmented button { min-height: 32px; color: var(--mute); font-size: 14px }
 .theme-segmented [aria-pressed="true"] { background: var(--on); color: var(--ink) }
+/* The outline of the web workspace, shown while the app reads its accounts. */
+#outline { position: fixed; inset: 0; display: grid; grid-template-columns: 264px 1fr }
+#outline span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.rail { padding: 24px 16px; background: var(--rail) }
+.rail i { display: block; height: 12px; margin-bottom: 20px; border-radius: 6px; background: var(--on) }
+.rail i:nth-child(2) { width: 75% }
+.rail i:nth-child(3) { width: 55% }
+.composer {
+  align-self: end;
+  justify-self: center;
+  width: min(100% - 32px, 712px);
+  height: 104px;
+  margin-bottom: 20px;
+  background: var(--raise);
+  border: 1px solid var(--line-2);
+  border-radius: 24px;
+}
+/* The web workspace hides its sidebar at this width too. */
+@media (max-width: 1023px) {
+  #outline { grid-template-columns: 1fr }
+  .rail { display: none }
+}
 @media (prefers-reduced-motion: no-preference) {
-  [role=status][data-state="busy"]::before { animation: pulse 1.6s ease-in-out infinite }
+  [role=status][data-state="busy"]::before, .rail i { animation: pulse 1.6s ease-in-out infinite }
 }
 @keyframes pulse { 50% { opacity: .3 } }

@@ -85,6 +85,17 @@ function showOutline() {
     page.loadURL(shellURL).catch(() => {}), new Promise(resolve => setTimeout(resolve, 1000))
   ]).then(() => new Promise(resolve => setImmediate(resolve))) // The outline still asks for its language.
 }
+/** Runs background checks once the workspace page has loaded, or after ten seconds, so they never compete with it. */
+function afterLoad(run) {
+  const timer = setTimeout(start, 10000).unref()
+  const check = () => { if (!mode && isWorkspace(page)) start() }
+  function start() {
+    clearTimeout(timer)
+    page.off('did-finish-load', check)
+    if (!quitting) run()
+  }
+  page.on('did-finish-load', check)
+}
 function showShell(name) {
   mode = name
   updateHeader()
@@ -663,6 +674,15 @@ function readAccounts() {
   })
   syncHeaders(client, origin, language, sso.token)
 }
+function checkUpdates() {
+  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return
+  updates(require('electron-updater').autoUpdater, async (message, action) => {
+    const result = await dialog.showMessageBox(main, {
+      type: 'info', message: t('timed', { message: t(message), time: now() }), buttons: [t(action), t('later')], cancelId: 1
+    })
+    return result.response === 0
+  })
+}
 async function ready() {
   app.setAppUserModelId('dev.blasto.bots.desktop')
   store = createStore(path.join(app.getPath('userData'), 'settings.json'))
@@ -790,6 +810,11 @@ async function ready() {
   readAccounts()
   updateHeader()
   accounts.watch(() => restoreSharedLogin())
+  if (!safe) afterLoad(() => {
+    // The page refreshes the switcher when it loads, so this only helps when it did not.
+    switcher.refresh('focus')
+    checkUpdates()
+  })
   const initial = pending
   if (initial?.kind === 'settings' || initial?.kind === 'open') pending = null
   if (!safe) restoreSharedLogin()
@@ -807,17 +832,8 @@ async function ready() {
     // The link comes last, because a restored account may still be connecting.
     if (link) setImmediate(() => dispatch(link))
   }
-  if (activeOrigin()) switcher.refresh('boot')
   electron.powerMonitor.on('resume', () => switcher.refresh('focus'))
   setInterval(poll, 60000).unref()
-  if (!safe && app.isPackaged && (process.platform !== 'linux' || process.env.APPIMAGE)) {
-    updates(require('electron-updater').autoUpdater, async (message, action) => {
-      const result = await dialog.showMessageBox(main, {
-        type: 'info', message: t('timed', { message: t(message), time: now() }), buttons: [t(action), t('later')], cancelId: 1
-      })
-      return result.response === 0
-    })
-  }
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

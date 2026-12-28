@@ -18,8 +18,11 @@ async function settle() {
   for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve))
 }
 
-/** Runs the main process against a small Electron. The first page stays unfinished until the test calls paint(). */
-async function launch(t, settings, { account = false } = {}) {
+/**
+ * Runs the main process against a small Electron. The first page stays unfinished until the test calls paint(). With
+ * packaged the app may look for updates, and the workspace page stays unfinished until the test calls finish().
+ */
+async function launch(t, settings, { account = false, packaged = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bots-main-'))
   const accounts = path.join(dir, 'shared-accounts.json')
   process.env.BLASTO_SHARED_ACCOUNTS_PATH = accounts
@@ -33,9 +36,10 @@ async function launch(t, settings, { account = false } = {}) {
   fs.writeFileSync(path.join(dir, 'core-session'), 'sealed')
   t.mock.method(fs, 'watch', noop)
 
-  const steps = [], handlers = {}, views = [], titles = [], exits = []
-  let menu, paint, cleared = 0
+  const steps = [], checks = [], handlers = {}, views = [], titles = [], exits = []
+  let menu, paint, finish, cleared = 0
   const painted = new Promise(resolve => { paint = resolve })
+  const finished = new Promise(resolve => { finish = resolve })
   // Unlisted Electron members accept any call and do nothing.
   const loose = target => new Proxy(target, { get: (object, key) => key in object || typeof key === 'symbol' ? object[key] : noop })
   const emitter = members => loose(Object.assign(new EventEmitter(), members))
@@ -47,6 +51,7 @@ async function launch(t, settings, { account = false } = {}) {
       if (this === views[0].webContents) {
         steps.push(url)
         if (steps.filter(step => step === url).length === 1 && url === shellURL) await painted
+        if (packaged && url.startsWith(origin)) await finished
       }
       this.emit('did-navigate', {}, url)
       this.emit('did-finish-load')
@@ -54,7 +59,7 @@ async function launch(t, settings, { account = false } = {}) {
   })
   const windows = []
   const app = emitter({
-    isPackaged: false, requestSingleInstanceLock: () => true, whenReady: async () => {}, exit: code => exits.push(code),
+    isPackaged: packaged, requestSingleInstanceLock: () => true, whenReady: async () => {}, exit: code => exits.push(code),
     getPath: () => dir, getLocale: () => 'en-US', getPreferredSystemLanguages: () => ['en-US']
   })
   const electron = {
@@ -62,7 +67,10 @@ async function launch(t, settings, { account = false } = {}) {
     nativeTheme: emitter({ shouldUseDarkColors: true }), powerMonitor: new EventEmitter(), screen: {}, shell: loose({}), dialog: loose({}),
     safeStorage: { isEncryptionAvailable() { steps.push('vault'); return false } },
     session: { fromPartition: () => emitter({
-      cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({}), fetch: async () => { throw new Error('offline') }
+      cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({}), fetch: async url => {
+        if (url === origin + '/api/entitlements') checks.push('switcher')
+        throw new Error('offline')
+      }
     }) },
     Menu: loose({ buildFromTemplate: template => template, setApplicationMenu(template) { menu = template } }),
     nativeImage: { createFromPath: () => loose({}) }, Tray: function () { return loose({}) },
@@ -78,12 +86,16 @@ async function launch(t, settings, { account = false } = {}) {
     }
   }
   const load = Module._load
-  Module._load = (id, ...rest) => id === 'electron' ? electron : load(id, ...rest)
+  Module._load = (id, ...rest) => id === 'electron' ? electron
+    : id === 'electron-updater' ? { autoUpdater: emitter({ async checkForUpdates() { checks.push('updates') } }) } : load(id, ...rest)
+  // On Linux only an AppImage updates itself.
+  if (packaged) process.env.APPIMAGE = 'test'
   t.after(() => {
     app.emit('before-quit')
     Module._load = load
     delete require.cache[index]
     delete process.env.BLASTO_SHARED_ACCOUNTS_PATH
+    delete process.env.APPIMAGE
     fs.rmSync(dir, { recursive: true, force: true })
   })
   require(index)
@@ -91,9 +103,10 @@ async function launch(t, settings, { account = false } = {}) {
   const page = views[0].webContents
   const call = (name, value) => handlers['desktop:' + name]({ sender: page, senderFrame: page.mainFrame }, value)
   return {
-    app, steps, titles, exits, call, view: views[0], window: windows[0], cleared: () => cleared,
+    app, steps, checks, titles, exits, call, view: views[0], window: windows[0], cleared: () => cleared,
     preferences: () => menu[0].submenu[1].click(),
-    paint: async () => { paint(); await settle() }
+    paint: async () => { paint(); await settle() },
+    finish: async () => { finish(); await settle() }
   }
 }
 
@@ -195,5 +208,51 @@ test('quitting early stops the start, and recovery skips the outline', async t =
     assert.deepEqual(steps, ['window #1a1a19', 'vault', shellURL])
     const { mode, safe } = await call('settings')
     assert.deepEqual([mode, safe], ['welcome', true])
+  })
+})
+
+test('the switcher and the updates wait until the workspace page has loaded', async t => {
+  for (const account of [false, true]) {
+    await t.test(account ? 'with a saved account' : 'set up', async t => {
+      const { steps, checks, paint, finish } = await launch(t, configured, { account, packaged: true })
+      await paint()
+      assert.equal(steps.at(-1), origin + '/')
+      assert.deepEqual(checks, [])
+      await finish()
+      assert.deepEqual(checks, ['switcher', 'updates'])
+    })
+  }
+})
+
+test('the switcher and the updates start after ten seconds when the page does not load', async t => {
+  await t.test('slow page', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { checks, paint, finish } = await launch(t, configured, { packaged: true })
+    await paint()
+    t.mock.timers.tick(9999)
+    await settle()
+    assert.deepEqual(checks, [])
+    t.mock.timers.tick(1)
+    await settle()
+    assert.deepEqual(checks, ['switcher', 'updates'])
+    // The page still refreshes the switcher when it loads after all.
+    await finish()
+    assert.deepEqual(checks, ['switcher', 'updates', 'switcher'])
+  })
+  await t.test('quit', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { app, checks, paint } = await launch(t, configured, { packaged: true })
+    await paint()
+    app.emit('before-quit')
+    t.mock.timers.tick(10000)
+    await settle()
+    assert.deepEqual(checks, [])
+  })
+  await t.test('recovery', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const { checks } = await launch(t, { ...configured, started: Date.now(), crashes: 2 }, { packaged: true })
+    t.mock.timers.tick(10000)
+    await settle()
+    assert.deepEqual(checks, [])
   })
 })

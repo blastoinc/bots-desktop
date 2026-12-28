@@ -12,6 +12,10 @@ const { dictionaries } = require('../src/shared/i18n')
 const index = require.resolve('../src/main/index')
 const origin = 'https://bots.tenant.test'
 const configured = { version: 2, workspaceUrl: origin, configured: true }
+const ada = {
+  baseUrl: origin, coreUrl: 'https://core.tenant.test', email: 'ada@tenant.test', sub: 'ada', clientId: 'bots-desktop',
+  tokens: { accessToken: 'access', refreshToken: 'refresh', expiresAt: Date.now() + 3600000 }
+}
 const noop = () => {}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 async function settle() {
@@ -27,17 +31,13 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   const accounts = path.join(dir, 'shared-accounts.json')
   process.env.BLASTO_SHARED_ACCOUNTS_PATH = accounts
   if (settings) fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(settings))
-  if (account) {
-    createSharedAccounts(accounts).upsert({
-      baseUrl: origin, coreUrl: 'https://core.tenant.test', email: 'ada@tenant.test', sub: 'ada', clientId: 'bots-desktop',
-      tokens: { accessToken: 'access', refreshToken: 'refresh', expiresAt: Date.now() + 3600000 }
-    })
-  }
+  const share = value => createSharedAccounts(accounts).upsert(value)
+  if (account) share(ada)
   fs.writeFileSync(path.join(dir, 'core-session'), 'sealed')
   t.mock.method(fs, 'watch', noop)
 
-  const steps = [], checks = [], handlers = {}, views = [], titles = [], exits = []
-  let menu, paint, finish, cleared = 0
+  const steps = [], checks = [], connections = [], handlers = {}, views = [], titles = [], exits = []
+  let menu, paint, finish, send, cleared = 0
   const painted = new Promise(resolve => { paint = resolve })
   const finished = new Promise(resolve => { finish = resolve })
   // Unlisted Electron members accept any call and do nothing.
@@ -67,7 +67,8 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
     nativeTheme: emitter({ shouldUseDarkColors: true }), powerMonitor: new EventEmitter(), screen: {}, shell: loose({}), dialog: loose({}),
     safeStorage: { isEncryptionAvailable() { steps.push('vault'); return false } },
     session: { fromPartition: () => emitter({
-      cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({}), fetch: async url => {
+      cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({ onBeforeSendHeaders(handler) { send = handler } }),
+      preconnect: options => connections.push(options), fetch: async url => {
         if (url === origin + '/api/entitlements') checks.push('switcher')
         throw new Error('offline')
       }
@@ -103,7 +104,9 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   const page = views[0].webContents
   const call = (name, value) => handlers['desktop:' + name]({ sender: page, senderFrame: page.mainFrame }, value)
   return {
-    app, steps, checks, titles, exits, call, view: views[0], window: windows[0], cleared: () => cleared,
+    app, steps, checks, connections, share, titles, exits, call, view: views[0], window: windows[0], cleared: () => cleared,
+    bearer: () => new Promise(resolve => send({ url: origin + '/api/state', requestHeaders: {} },
+      ({ requestHeaders }) => resolve(requestHeaders.Authorization))),
     preferences: () => menu[0].submenu[1].click(),
     paint: async () => { paint(); await settle() },
     finish: async () => { finish(); await settle() }
@@ -245,4 +248,39 @@ test('the switcher and the updates start after ten seconds when the page does no
     await settle()
     assert.deepEqual(checks, [])
   })
+})
+
+test('the connection to the saved workspace opens before its page loads', async t => {
+  for (const [name, settings, urls] of [
+    ['set up', configured, [origin]], ['not set up', undefined, []], ['signed out', { ...configured, configured: false }, []],
+    ['recovery', { ...configured, started: Date.now(), crashes: 2 }, []]
+  ]) {
+    await t.test(name, async t => {
+      const { connections, paint } = await launch(t, settings)
+      assert.deepEqual(connections, urls.map(url => ({ url })))
+      await paint()
+      assert.equal(connections.length, urls.length)
+    })
+  }
+})
+
+test('the open page stays when another Blasto app renews the login', async t => {
+  const { steps, window, share, bearer, call, preferences, paint } = await launch(t, configured, { account: true })
+  const pages = () => steps.filter(step => step.startsWith(origin)).length
+  const renew = async (accessToken, person = {}) => {
+    share({ ...ada, ...person, tokens: { ...ada.tokens, accessToken, refreshToken: accessToken + '-refresh' } })
+    window.emit('focus')
+    await settle()
+  }
+  await paint()
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer access'])
+  await renew('second')
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer second'])
+  preferences()
+  await renew('third')
+  assert.deepEqual([pages(), await bearer()], [1, 'Bearer third'])
+  assert.equal((await call('settings')).mode, 'settings')
+  // The account of another person still opens its own page.
+  await renew('other', { email: 'grace@tenant.test', sub: 'grace' })
+  assert.deepEqual([pages(), await bearer()], [2, 'Bearer other'])
 })

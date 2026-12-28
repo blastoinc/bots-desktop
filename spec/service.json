@@ -126,7 +126,8 @@
     "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
     "outlineLimitMs": 1000,
     "links": "Deep links and Preferences wait until the accounts are read",
-    "safeMode": "skips the outline"
+    "safeMode": "skips the outline",
+    "backgroundChecks": {"run": ["app switcher list", "update check"], "after": "the workspace page has loaded", "limitMs": 10000}
   },
   "updates": {"provider": "generic", "url": "https://downloads.blasto.dev/bots-desktop", "prerelease": false, "downgrade": false, "requireConsent": true},
   "safeMode": {"windowMs": 30000, "threshold": 3, "autoConnect": false, "updates": false, "reset": "local preferences"},

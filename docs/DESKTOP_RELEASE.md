@@ -66,6 +66,6 @@ Installed apps keep the update address they were built with. Never change `publi
 
 ## Update behavior
 
-Packaged clients check for updates at startup outside recovery mode. The user confirms download and restart separately. Prereleases, downgrades and automatic installation at quit are disabled. Linux updates run only for AppImage. For a faulty release, withdraw the affected assets and ship a corrected higher version. Preserve settings migrations across upgrades.
+Packaged clients check for updates once after each start, when the workspace page has loaded or after ten seconds. Recovery mode skips the check. The user confirms download and restart separately. Prereleases, downgrades and automatic installation at quit are disabled. Linux updates run only for AppImage. For a faulty release, withdraw the affected assets and ship a corrected higher version. Preserve settings migrations across upgrades.
 
 Updates come from `https://downloads.blasto.dev/bots-desktop`. Never ship a GitHub token in the app.

@@ -165,6 +165,16 @@ test('links and the menu wait until the accounts are read', async t => {
   }
 })
 
+test('Preferences chosen during a first start without an account opens after sign-in is ready', async t => {
+  const { steps, preferences, call, paint } = await launch(t)
+  preferences()
+  await settle()
+  assert.deepEqual(steps.slice(1), [shellURL])
+  await paint()
+  assert.equal(steps.at(-1), shellURL)
+  assert.equal((await call('settings')).mode, 'settings')
+})
+
 test('a page that never finishes holds the accounts back for one second at most', async t => {
   const { steps } = await launch(t, configured)
   await wait(1100)

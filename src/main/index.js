@@ -795,7 +795,7 @@ async function ready() {
   if (!safe) restoreSharedLogin()
   if (safe || !read().configured) {
     showShell('welcome')
-    if (!safe && initial?.kind === 'open') dispatch(initial)
+    if (!safe && (initial?.kind === 'open' || initial?.kind === 'settings')) dispatch(initial)
   } else {
     pending = null
     const link = initial?.origin === activeOrigin() ? null : initial

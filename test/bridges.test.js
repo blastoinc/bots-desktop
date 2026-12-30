@@ -84,7 +84,7 @@ test('updates never download or install without consent', async () => {
     quitAndInstall() { calls.push('install') }
   })
   let allow = false
-  updates(updater, async () => allow)
+  updates(updater, async () => allow, assert.fail)()
   assert.equal(updater.autoDownload, false)
   assert.equal(updater.autoInstallOnAppQuit, false)
   assert.equal(updater.allowDowngrade, false)
@@ -94,4 +94,47 @@ test('updates never download or install without consent', async () => {
     await new Promise(resolve => setImmediate(resolve))
     assert.deepEqual(calls, allow ? ['check', 'download', 'install'] : ['check'])
   }
+})
+
+test('every installation sends the same update ID, starting with the first check', async () => {
+  let sent
+  const updater = Object.assign(new EventEmitter(), { async checkForUpdates() { sent = this.requestHeaders } })
+  updates(updater, async () => false, assert.fail)()
+  // electron-updater writes these over the random ID that it makes up.
+  assert.deepEqual(sent, { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' })
+})
+
+test('a person who asks for updates always learns the result, and the automatic check stays quiet', async () => {
+  const told = []
+  let fail = false, allow = false
+  const updater = Object.assign(new EventEmitter(), {
+    async checkForUpdates() { if (fail) throw Error('offline') },
+    async downloadUpdate() { throw Error('offline') }
+  })
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    const check = updates(updater, async () => allow, key => told.push(key))
+    check()
+    updater.emit('update-not-available')
+    fail = true
+    check()
+    await settle()
+    assert.deepEqual(told, [])
+    check(true)
+    await settle()
+    updater.emit('error', Error('offline'))
+    assert.deepEqual(told, ['updateFailed'])
+    fail = false
+    // The automatic check must not silence one that the person started.
+    check(true)
+    check()
+    updater.emit('update-not-available')
+    assert.deepEqual(told, ['updateFailed', 'updateCurrent'])
+    allow = true
+    updater.emit('update-available')
+    await settle()
+    assert.deepEqual(told, ['updateFailed', 'updateCurrent', 'updateFailed'])
+  } finally { console.warn = warn }
 })

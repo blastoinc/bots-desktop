@@ -121,7 +121,7 @@
     "contextMenu": ["editing", "paste and match style", "copy link", "spellcheck"]
   },
   "invariants": ["HTTPS workspace origin except explicit loopback HTTP", "No hosted Blasto URL is used as a default or fallback", "Sandbox all windows", "Approval actions only open review", "Only the local shell can change preferences", "Only the main window can open Blasto Core, and only its sign-in and sign-out pages", "Core tokens never reach web pages, logs or other origins", "Dropped files never navigate a window", "Downloads prompt for a destination and never open automatically"],
-  "distribution": {"downloads": {"address": "https://downloads.blasto.dev/bots-desktop/", "source": "published GitHub Release, signature and checksums verified", "versions": "v<version>/ is immutable", "latest": ["latest/Blasto-Bots-Desktop-mac-arm64.dmg", "latest/Blasto-Bots-Desktop-mac-x64.dmg", "latest/Blasto-Bots-Desktop-windows-x64.exe", "latest/Blasto-Bots-Desktop-linux-x64.AppImage", "latest/Blasto-Bots-Desktop-linux-x64.deb"], "rule": "blasto.dev links to the names under latest/. Never rename them."}, "compiledOnly": true, "main": "dist-app/main.js", "contents": ["dist-app", "assets", "LICENSE", "package.json"]},
+  "distribution": {"downloads": {"address": "https://github.com/blastoinc/bots-desktop/releases/latest/download/", "source": "The latest published GitHub Release. The repository has to be public.", "versions": "https://github.com/blastoinc/bots-desktop/releases/download/v<version>/. Files of a signed release never change.", "latest": ["Blasto-Bots-Desktop-mac-arm64.dmg", "Blasto-Bots-Desktop-mac-x64.dmg", "Blasto-Bots-Desktop-windows-x64.exe", "Blasto-Bots-Desktop-linux-x64.AppImage", "Blasto-Bots-Desktop-linux-x64.deb"], "checksums": ["SHA256SUMS", "SHA256SUMS.asc"], "rule": "Every release holds signed copies of its packages under these names, because blasto.dev links to them. Never rename them."}, "compiledOnly": true, "main": "dist-app/main.js", "contents": ["dist-app", "assets", "LICENSE", "package.json"]},
   "startup": {
     "order": ["window with the header and a local outline of the workspace", "shared accounts and the encrypted session", "workspace, or sign-in without a saved account"],
     "outlineLimitMs": 1000,
@@ -130,7 +130,7 @@
     "safeMode": "skips the outline",
     "backgroundChecks": {"run": ["app switcher list", "update check"], "after": "the workspace page has loaded", "limitMs": 10000}
   },
-  "updates": {"provider": "generic", "url": "https://downloads.blasto.dev/bots-desktop", "prerelease": false, "downgrade": false, "requireConsent": true},
+  "updates": {"provider": "github", "owner": "blastoinc", "repo": "bots-desktop", "requestId": "x-user-staging-id is the same constant for every installation", "prerelease": false, "downgrade": false, "requireConsent": true},
   "safeMode": {"windowMs": 30000, "threshold": 3, "autoConnect": false, "updates": false, "reset": "local preferences"},
   "settingsVersion": 2
 }

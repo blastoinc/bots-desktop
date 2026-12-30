@@ -19,9 +19,11 @@ files:
 protocols:
   - name: Blasto Bots
     schemes: [blasto-bots]
+# Installed apps keep the update address they were built with. Never rename the repository.
 publish:
-  provider: generic
-  url: https://downloads.blasto.dev/bots-desktop
+  provider: github
+  owner: blastoinc
+  repo: bots-desktop
 mac:
   extendInfo:
     NSMicrophoneUsageDescription: "Voice chat in Blasto Bots / Chat de voz en Blasto Bots"

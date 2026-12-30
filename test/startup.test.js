@@ -36,7 +36,7 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   fs.writeFileSync(path.join(dir, 'core-session'), 'sealed')
   t.mock.method(fs, 'watch', noop)
 
-  const steps = [], checks = [], connections = [], handlers = {}, views = [], titles = [], exits = []
+  const steps = [], checks = [], connections = [], handlers = {}, views = [], titles = [], exits = [], messages = []
   let menu, paint, finish, send, cleared = 0
   const painted = new Promise(resolve => { paint = resolve })
   const finished = new Promise(resolve => { finish = resolve })
@@ -64,7 +64,8 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   })
   const electron = {
     app, ipcMain: { handle(channel, callback) { handlers[channel] = callback } }, autoUpdater: emitter({}), net: {},
-    nativeTheme: emitter({ shouldUseDarkColors: true }), powerMonitor: new EventEmitter(), screen: {}, shell: loose({}), dialog: loose({}),
+    nativeTheme: emitter({ shouldUseDarkColors: true }), powerMonitor: new EventEmitter(), screen: {}, shell: loose({}),
+    dialog: loose({ async showMessageBox(_, { message }) { messages.push(message); return { response: 1 } } }),
     safeStorage: { isEncryptionAvailable() { steps.push('vault'); return false } },
     session: { fromPartition: () => emitter({
       cookies: Object.assign(new EventEmitter(), { set: async () => {} }), webRequest: loose({ onBeforeSendHeaders(handler) { send = handler } }),
@@ -104,10 +105,11 @@ async function launch(t, settings, { account = false, packaged = false } = {}) {
   const page = views[0].webContents
   const call = (name, value) => handlers['desktop:' + name]({ sender: page, senderFrame: page.mainFrame }, value)
   return {
-    app, steps, checks, connections, share, titles, exits, call, view: views[0], window: windows[0], cleared: () => cleared,
+    app, steps, checks, connections, share, titles, exits, messages, call, view: views[0], window: windows[0], cleared: () => cleared,
     bearer: () => new Promise(resolve => send({ url: origin + '/api/state', requestHeaders: {} },
       ({ requestHeaders }) => resolve(requestHeaders.Authorization))),
-    preferences: () => menu[0].submenu[1].click(),
+    preferences: () => menu[0].submenu.find(item => item.accelerator === 'CmdOrCtrl+,').click(),
+    askForUpdates: async () => { menu[0].submenu.find(item => item.label === dictionaries.en.checkUpdates).click(); await settle() },
     paint: async () => { paint(); await settle() },
     finish: async () => { finish(); await settle() }
   }
@@ -225,6 +227,27 @@ test('the switcher and the updates wait until the workspace page has loaded', as
       assert.deepEqual(checks, ['switcher', 'updates'])
     })
   }
+})
+
+test('a person can check for updates from the menu, and learns when this copy cannot update itself', async t => {
+  await t.test('packaged', async t => {
+    const { checks, messages, askForUpdates, paint, finish } = await launch(t, configured, { packaged: true })
+    await paint()
+    await finish()
+    await askForUpdates()
+    assert.deepEqual(checks, ['switcher', 'updates', 'updates'])
+    assert.deepEqual(messages, [])
+  })
+  for (const [name, settings, packaged] of [['not packaged', configured, false],
+    ['recovery', { ...configured, started: Date.now(), crashes: 2 }, true]])
+    await t.test(name, async t => {
+      const { checks, messages, askForUpdates, paint } = await launch(t, settings, { packaged })
+      await paint()
+      await askForUpdates()
+      assert.ok(!checks.includes('updates'))
+      assert.equal(messages.length, 1)
+      assert.ok(messages[0].startsWith(dictionaries.en.updateUnavailable))
+    })
 })
 
 test('the switcher and the updates start after ten seconds when the page does not load', async t => {

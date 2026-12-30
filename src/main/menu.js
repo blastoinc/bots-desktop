@@ -11,12 +11,13 @@ function languageMenu(t, preference, change) {
 function jumps(t, go) {
   return [{ label: t('home'), accelerator: 'CmdOrCtrl+1', click: () => go('/') }]
 }
-function install(Menu, { t, go, settings, language, change, quit, navigate, sso }) {
+function install(Menu, { t, go, settings, language, change, quit, navigate, update, sso }) {
   const role = name => ({ label: t(name), role: name })
   const group = (name, roles) => ({ label: t(name), submenu: roles.map(role) })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: t('appName'), submenu: [
-      role('about'), { label: t('settings'), accelerator: 'CmdOrCtrl+,', click: settings },
+      role('about'), { label: t('checkUpdates'), click: update },
+      { label: t('settings'), accelerator: 'CmdOrCtrl+,', click: settings },
       languageMenu(t, language, change),
       ...(sso ? [
         { label: t('ssoSignIn'), click: () => sso.signIn() },

@@ -2,9 +2,11 @@
 
 Blasto Inc’s Electron client for [Blasto Bots](https://github.com/blastoinc/bots) runs on macOS, Windows and Linux. Each customer enters the URL of their self-hosted Blasto stack.
 
+Blasto Bots Desktop is free, with no license key, plan or limit. AI providers and hosting companies may still charge you for what your workspace uses.
+
 ## Get started
 
-Customers download published versions from [blasto.dev/download](https://blasto.dev/download/). See [how they are published](docs/DESKTOP_RELEASE.md#distribute-signed-installers). Team members with repository access can install a package from [GitHub Releases](https://github.com/blastoinc/bots-desktop/releases) or a Release workflow run. On first launch, enter your self-hosted Blasto URL and choose **Sign in with Blasto Core**. That opens the entered Core URL in the system browser so a password manager can match the customer host. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. **Sign in with QR code** shows a Blasto Core `v=1` approve code. **More options** holds connection checks, username and password sign-in, workspace sign-in without Core, language and appearance. When reopening Settings, language and appearance are shown first; expand **More options** to change or check the connection.
+Download the app from [blasto.dev/download](https://blasto.dev/download/) or the [latest GitHub Release](https://github.com/blastoinc/bots-desktop/releases/latest). See [how versions are published](docs/DESKTOP_RELEASE.md#distribute-signed-installers). To look for a new version at any time, choose **Check for updates** in the app menu. On first launch, enter your self-hosted Blasto URL and choose **Sign in with Blasto Core**. That opens the entered Core URL in the system browser so a password manager can match the customer host. Bare hostnames become HTTPS. Explicit `http://localhost` and `http://127.0.0.1` addresses are allowed. **Sign in with QR code** shows a Blasto Core `v=1` approve code. **More options** holds connection checks, username and password sign-in, workspace sign-in without Core, language and appearance. When reopening Settings, language and appearance are shown first; expand **More options** to change or check the connection.
 
 | Action | Shortcut |
 | --- | --- |

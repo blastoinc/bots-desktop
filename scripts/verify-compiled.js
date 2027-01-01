@@ -6,7 +6,7 @@ const compiled = ['main.js', 'preload.js', 'renderer/shell.html', 'renderer/shel
   'renderer/fonts/geist.woff2', 'renderer/fonts/geist-LICENSE.txt']
   .map(name => `dist-app/${name}`)
 const packaged = [...compiled, 'package.json', 'assets/icon-256.png', 'assets/tray-icon.png',
-  ...['command-center', 'core', 'vibe', 'pulse', 'bots', 'admin'].map(id => 'assets/' + id + '.svg')]
+  ...['command-center', 'core', 'vibe', 'pulse', 'bots'].map(id => 'assets/' + id + '.svg')]
 const allowed = /^(dist-app\/.+|assets\/[^/]+\.(png|svg|ico|icns)|LICENSE|package\.json)$/
 const source = /(^|\/)(src|tests?|spec|scripts|node_modules)\/|\.([cm]?ts|tsx|jsx|py|map)$/i
 

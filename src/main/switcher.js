@@ -7,8 +7,7 @@ const apps = {
   core: ['Blasto Core', null],
   vibe: ['Blasto Vibe', 'blasto-vibe://'],
   pulse: ['Blasto Pulse', 'blasto-pulse://'],
-  bots: ['Blasto Bots', 'blasto-bots://'],
-  admin: ['Blasto Admin', null]
+  bots: ['Blasto Bots', 'blasto-bots://']
 }
 
 function valid(row) {
@@ -22,10 +21,11 @@ function parsePayload(body) {
   const data = body?.switcher
   if (body?.api_version !== '1' || data?.current_app !== 'bots' || Object.keys(data).length !== 3 ||
       !Number.isSafeInteger(data.revision) || data.revision < 0) return null
-  const rows = data.entitled_apps
-  if (!Array.isArray(rows) || rows.length > 6 || !rows.every(valid) ||
-      new Set(rows.map(row => row.id)).size !== rows.length) return null
-  return data
+  if (!Array.isArray(data.entitled_apps)) return null
+  // Older workspaces still list Blasto Admin, which no longer exists.
+  const rows = data.entitled_apps.filter(row => row?.id !== 'admin')
+  if (!rows.every(valid) || new Set(rows.map(row => row.id)).size !== rows.length) return null
+  return { ...data, entitled_apps: rows }
 }
 
 async function installed(app, scheme, platform = process.platform, run = promisify(execFile)) {
@@ -57,20 +57,19 @@ async function handoff(row, probe, open, current, browser = false) {
 
 // One active workspace session. Invalidation also revokes pending fetches and OS probes.
 function createSwitcher(origin, request, changed, now = Date.now) {
-  let cache, source, last, suspended = false, generation = 0
-  const rows = () => source === origin() && !suspended ? cache?.entitled_apps || [] : []
-  function clear(block = suspended && source === origin()) {
+  let cache, source, last, generation = 0
+  const rows = () => source === origin() ? cache?.entitled_apps || [] : []
+  function clear() {
     generation++
     cache = null
     last = now()
     source = origin()
-    suspended = block
     changed()
   }
   async function refresh(reason, revision) {
     const target = origin()
     if (target !== source) {
-      clear(false)
+      clear()
       last = null
     }
     if (!target) return
@@ -88,17 +87,15 @@ function createSwitcher(origin, request, changed, now = Date.now) {
         })
       } catch { return }
       if (stale()) return
-      if (response.status === 402) return clear(true)
       if (response.status >= 500) return
       if ([404, 405].includes(response.status) && path === '/api/entitlements') continue
-      if (!response.ok) return clear(suspended)
+      if (!response.ok) return clear()
       const body = await response.json().catch(() => null)
       if (stale()) return
       if (path === '/api/entitlements' && !body?.switcher) continue
       const next = parsePayload(body)
-      if (!next) return clear(suspended)
+      if (!next) return clear()
       cache = next
-      suspended = false
       changed()
       return
     }
@@ -107,6 +104,6 @@ function createSwitcher(origin, request, changed, now = Date.now) {
     const row = rows().find(item => item.id === id)
     return handoff(row, probe, open, () => rows().length > 1 && rows().includes(row), browser)
   }
-  return { rows, clear, refresh, launch, suspended: () => suspended && source === origin() }
+  return { rows, clear, refresh, launch }
 }
 module.exports = { parsePayload, createSwitcher, installed, handoff }

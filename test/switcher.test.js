@@ -25,6 +25,8 @@ const response = (status, data) => ({ status, ok: status === 200, json: async ()
 test('strict v1 data, additive envelope and server order', () => {
   const rows = [bots, vibe, core]
   assert.deepEqual(parsePayload({ ...payload(rows), tenant_id: 4 }).entitled_apps, rows)
+  // An older workspace still lists Blasto Admin. The other apps have to stay.
+  assert.deepEqual(parsePayload(payload([bots, row('admin'), vibe])).entitled_apps, [bots, vibe])
   for (const bad of [null, {}, { ...payload(), api_version: 1 }, payload([vibe, vibe]), payload(null),
     payload([], -1), payload([], 0.5), { api_version: '1', switcher: { ...payload().switcher, current_app: 'pulse' } }]) {
     assert.equal(parsePayload(bad), null)
@@ -74,7 +76,7 @@ test('incoming events bind only one validated origin, discarding extraneous secr
   assert.deepEqual(events, [expected, expected, 'focus'])
 })
 
-test('authenticated fallback, focus throttle, revision refresh, transient errors and suspension', async () => {
+test('authenticated fallback, focus throttle, revision refresh, transient errors and refusals', async () => {
   let time = 0
   let source = origin
   const calls = []
@@ -98,13 +100,12 @@ test('authenticated fallback, focus throttle, revision refresh, transient errors
   assert.deepEqual(service.rows(), [vibe, bots])
   await service.refresh('revision', 2)
   assert.deepEqual(service.rows(), [bots, core])
+  // An older workspace can still answer 402. It is an ordinary refusal.
   await service.refresh('load')
   await service.refresh('load')
-  assert.equal(service.suspended(), true)
   assert.deepEqual(service.rows(), [])
   assert.equal(await service.launch('core', assert.fail, assert.fail), false)
   source = 'https://other.test'
-  assert.equal(service.suspended(), false)
   assert.deepEqual(service.rows(), [])
 })
 
@@ -161,7 +162,7 @@ test('switcher copy, image isolation, styles and package parity', () => {
     for (const key of keys) assert.ok(strings['switcher_' + key].trim())
   }
   assert.equal(dictionaries.es.switcher_menu_label, 'Sus aplicaciones de Blasto')
-  for (const id of ['command-center', 'vibe', 'pulse', 'core', 'bots', 'admin']) {
+  for (const id of ['command-center', 'vibe', 'pulse', 'core', 'bots']) {
     assert.ok(packaged.includes('assets/' + id + '.svg'))
     assert.ok(fs.existsSync('assets/' + id + '.svg'))
   }

@@ -5,7 +5,8 @@
   "endpoints": ["/api/entitlements", "/api/app-switcher", "/api/entitlements/sync", "/api/auth/sso/logout", "/auth/github/callback"],
   "payload": {"api_version": "1", "switcher": ["current_app", "revision", "entitled_apps"]},
   "row": ["id", "name", "icon_key", "web_url", "uri_scheme", "sso_handoff"],
-  "cache": "Active workspace and login session in memory. Refresh at boot, authentication, a different revision and focus after 60 seconds. Clear on logout, account changes and HTTP 402 LICENSE_SUSPENDED.",
+  "cache": "Active workspace and login session in memory. Refresh at boot, authentication, a different revision and focus after 60 seconds. Clear on logout, account changes and refusals.",
+  "rows": "Every Blasto app is free, so show each app that the workspace lists. Ignore the retired Blasto Admin row that an older workspace may send. Treat HTTP 402 from an older workspace like any other refusal.",
   "navigation": "Probe registered handlers in main, then use validated HTTPS browser fallback. Allow loopback HTTP only in local mode. Receive blasto-bots://open?origin=<encoded-origin> without credentials.",
   "revision": "A hash of the app list, so it can go down. Compare it only for equality and keep the newest response. The workspace sends it in X-Blasto-Switcher-Revision. X-Entitlements-Revision still works.",
   "trayJumps": "The tray lists workspace home, matching the View menu and the default chat view.",
@@ -15,7 +16,7 @@
     "src/main/api.js", "src/main/session.js", "src/main/tray.js", "src/main/menu.js", "src/main/security.js", "src/main/store.js", "src/preload/index.js",
     "src/renderer/switcher.html", "src/renderer/switcher.css", "src/renderer/switcher.js",
     "src/shared/locales/en.json", "src/shared/locales/es.json", "scripts/verify-compiled.js",
-    "assets/command-center.svg", "assets/core.svg", "assets/vibe.svg", "assets/pulse.svg", "assets/bots.svg", "assets/admin.svg",
+    "assets/command-center.svg", "assets/core.svg", "assets/vibe.svg", "assets/pulse.svg", "assets/bots.svg",
     "test/switcher.test.js", "docs/WEB_PARITY.md", "spec/service.json", "spec/service.blastospec", "spec/i18n.json"
   ]
 }

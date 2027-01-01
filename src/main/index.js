@@ -34,6 +34,7 @@ let signingOutAll = false
 let adoptedShared = false
 let qrAuth, qrPending, linkPending
 let safe = false
+let update
 let quitting = false
 let status = { online: false }
 let pending
@@ -55,7 +56,7 @@ function focus() {
   main.focus()
 }
 function receiveOrigin(target) {
-  if (safe || switcher.suspended()) return
+  if (safe) return
   if (target === activeOrigin() && !mode && isWorkspace(page)) return
   if (target !== activeOrigin() && dialog.showMessageBoxSync(main, {
     message: t('switchWorkspace', { origin: target }), buttons: [t('close'), t('connect')], cancelId: 0
@@ -184,7 +185,7 @@ function navigate(key) {
 function menus() {
   const actions = {
     focus, go, t, navigate, settings: () => dispatch({ kind: 'settings' }), language: read().language,
-    change, quit: () => app.quit(), sso: sso?.enabled() && { signIn, signOut }
+    change, quit: () => app.quit(), update: () => { focus(); checkUpdates(true) }, sso: sso?.enabled() && { signIn, signOut }
   }
   install(Menu, actions)
   refreshTray(actions, origin(), status)
@@ -678,14 +679,18 @@ function readAccounts() {
   })
   syncHeaders(client, origin, language, sso.token)
 }
-function checkUpdates() {
-  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return
-  updates(require('electron-updater').autoUpdater, async (message, action) => {
-    const result = await dialog.showMessageBox(main, {
-      type: 'info', message: t('timed', { message: t(message), time: now() }), buttons: [t(action), t('later')], cancelId: 1
-    })
-    return result.response === 0
+function checkUpdates(manual = false) {
+  const say = (message, ...buttons) => dialog.showMessageBox(main, {
+    type: 'info', message: t('timed', { message: t(message), time: now() }), buttons: buttons.map(key => t(key)), cancelId: buttons.length - 1
   })
+  const tell = message => say(message, 'close').catch(() => {})
+  if (safe || !app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) {
+    if (manual) tell('updateUnavailable')
+    return
+  }
+  update ||= updates(require('electron-updater').autoUpdater,
+    async (message, action) => (await say(message, action, 'later')).response === 0, tell)
+  update(manual)
 }
 async function ready() {
   app.setAppUserModelId('dev.blasto.bots.desktop')
@@ -736,7 +741,6 @@ async function ready() {
   client.webRequest.onCompleted(({ url, method, statusCode, responseHeaders }) => {
     if (!trusted(url, activeOrigin())) return
     const path = new URL(url).pathname
-    if (statusCode === 402) return switcher.clear(true)
     if (statusCode === 401 && path.startsWith('/api/')) return switcher.clear()
     if (statusCode < 200 || statusCode >= 400) return
     if ((method === 'POST' && ['/api/setup', '/api/login'].includes(path)) ||
